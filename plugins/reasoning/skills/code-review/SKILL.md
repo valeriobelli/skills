@@ -59,17 +59,21 @@ Resolve `<target>` (if omitted: review uncommitted changes when `INITIAL_STATUS`
      - `DIFF_CMD="git -C \"$WORK\" diff $BASE_SHA...<headRefOid>"`
      - `UNTRACKED_FILES=""`
 - **Local branch or commit range (`<base>...<head>` or `<branch>`):**
-  1. Resolve `HEAD_SHA="$(git -C "$ORIG_DIR" rev-parse "<head>")"` and `BASE_SHA="$(git -C "$ORIG_DIR" merge-base "<base>" "$HEAD_SHA")"`.
-  2. If `HEAD_SHA` differs from `$(git -C "$ORIG_DIR" rev-parse HEAD)` **or** `INITIAL_STATUS` is non-empty, create a detached temporary worktree so file and caller reads inspect `HEAD_SHA` rather than the checked-out working tree:
+  1. For a bare `<branch>`, resolve `<base>` in this order: the base of the PR associated with the branch when the repo is on GitHub (`gh pr view "<branch>" --json baseRefName -q .baseRefName`, then use `$BASE_REMOTE/<baseRefName>`), else the remote default branch (`git -C "$ORIG_DIR" symbolic-ref --short refs/remotes/origin/HEAD`), else ask the user.
+  2. Resolve `HEAD_SHA="$(git -C "$ORIG_DIR" rev-parse "<head>")"` and `BASE_SHA="$(git -C "$ORIG_DIR" merge-base "<base>" "$HEAD_SHA")"`.
+  3. If `HEAD_SHA` differs from `$(git -C "$ORIG_DIR" rev-parse HEAD)` **or** `INITIAL_STATUS` is non-empty, create a detached temporary worktree so file and caller reads inspect `HEAD_SHA` rather than the checked-out working tree:
      ```bash
      WORK="$(mktemp -d "${TMPDIR:-/tmp}/code-review.XXXXXX")"
      WORK_IS_TEMP=1
      git -C "$ORIG_DIR" -c core.hooksPath=/dev/null worktree add --detach "$WORK" "$HEAD_SHA"
      ```
      Otherwise (`HEAD_SHA` equals current `HEAD` and `INITIAL_STATUS` is empty), set `WORK="$ORIG_DIR"` and `WORK_IS_TEMP=0`.
-  3. Set `DIFF_CMD="git -C \"$WORK\" diff $BASE_SHA...$HEAD_SHA"` and `UNTRACKED_FILES=""`.
+  4. Set `DIFF_CMD="git -C \"$WORK\" diff $BASE_SHA...$HEAD_SHA"` and `UNTRACKED_FILES=""`.
 - **Uncommitted diff:**
   1. Set `WORK="$ORIG_DIR"`, `WORK_IS_TEMP=0`, `DIFF_CMD="git -C \"$WORK\" diff HEAD"`, and `UNTRACKED_FILES="$(git -C "$WORK" ls-files --others --exclude-standard)"`.
+- **Described change (prose only, no resolvable ref or diff):** skip Step 1 isolation and the `--numstat` count, size the change from the counts the user stated, say so under `Not checked`, and give PR-level sizing/splitting guidance only (no line-level findings). Never fall back to diffing an unrelated `HEAD~1..HEAD`.
+
+**Shell state does not persist between tool calls** (e.g. Claude Code's Bash tool starts a fresh process each call). After resolving the target, print `ORIG_DIR`, `INITIAL_STATUS`, `WORK`, `WORK_IS_TEMP`, `BASE_SHA`, `HEAD_SHA`, and `DIFF_CMD` once, and substitute those literal values into every later command instead of relying on the variables.
 
 Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linear/Notion/Figma via available MCP tools, or public URLs via `webfetch`). If an external link requires unavailable auth/MCP, record it for `Not checked` — or ask the user to paste it if it is the primary Acceptance Criteria spec.
 
@@ -139,7 +143,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
      git -C "$ORIG_DIR" -c core.hooksPath=/dev/null worktree remove --force "$WORK"
    fi
    ```
-   Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS`.
+   Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
 2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `Verdict`, `Not checked`) followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up.
 4. **Opt-in GitHub handoff (only when requested later, e.g. "post 1, 3, 5"):**

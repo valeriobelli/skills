@@ -59,7 +59,7 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
   - *Stale or misleading* (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
   - *"Keep in sync" warning* → recommend replacing prose with one shared definition or an automated drift test.
   - *Genuine "why" / workaround* (external constraint, upstream bug, non-obvious trap) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
-- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. Note if hand-written changes exceed ~400 lines (or ~1,000 lines, or mix bulk refactoring/renames with behavioral changes), while treating isolated mechanical migrations, codemods, and generated files as acceptable.
+- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
 
 ---
 

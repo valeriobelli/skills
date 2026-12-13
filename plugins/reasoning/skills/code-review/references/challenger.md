@@ -52,22 +52,18 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 ### Examples of target voice
 
 **Critical example:**
-> 1. `src/discountClient.ts:L16-L18`
->    Critical: `fetch` doesn't reject on 4xx/5xx statuses ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch)), so casting `response.json() as DiscountQuote` caches 404/500 error bodies as valid quotes and renders `undefined: -$NaN` in `DiscountBadge`. Since `src/schema.ts` already exports `parseDiscountQuote` (and `AGENTS.md:L3` requires boundary decoding), we can validate before caching:
+> 1. `src/api/invoiceClient.ts:L22-L24`
+>    Critical: `fetch` doesn't reject on 4xx/5xx statuses ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch)), so casting `response.json() as Invoice` stores a 500 error body as an invoice and the totals row renders `NaN`. `src/api/decoders.ts` already exports `decodeInvoice`, so we can decode before storing:
 >    ```ts
 >    if (!response.ok) return null
->    const quote = parseDiscountQuote(await response.json())
->    if (quote) discountCache.set(couponCode, quote)
->    return quote
+>    return decodeInvoice(await response.json())
 >    ```
 
 **Nit example:**
-> 2. `src/CheckoutSummary.tsx:L34-L40`
->    Nit: While `removeEventListener` works fine here, we can pass an `AbortController` signal ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener#signal)) so listener setup and cleanup stay linear:
+> 2. `src/components/Toolbar.tsx:L18-L19`
+>    Nit: `items.at(-1)` reads the last element directly ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/at)), so we can drop the temporary index:
 >    ```suggestion
->    const controller = new AbortController()
->    window.addEventListener('online', () => onReconnect(), { signal: controller.signal })
->    return () => controller.abort()
+>    const lastItem = items.at(-1)
 >    ```
 
 ---

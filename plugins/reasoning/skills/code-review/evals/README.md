@@ -47,15 +47,20 @@ Paste the prompt from `evals.json` (Eval 1 uses `models=auto` to run end-to-end 
 cd "$FIXTURE_REPO"
 claude -p "/reasoning:code-review models=auto main...feat/discount-summary" \
   --plugin-dir "/path/to/skills/plugins/reasoning" \
-  --allowedTools "Bash(git *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
+  --allowedTools "Bash(git *)" "Bash(mktemp *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
   --output-format stream-json --verbose --no-session-persistence \
-  > transcript.jsonl
+  > "$(dirname "$FIXTURE_REPO")/transcript.jsonl"
 ```
+
+The transcript is written next to `$FIXTURE_REPO`, not inside it, so the fixture's working tree stays clean (an untracked file would change the skill's `INITIAL_STATUS` and the zero-modification check).
+
+Eval 3 has no fixture on purpose: it tests the skill's "described change" branch, which sizes the change from the counts stated in the prompt instead of diffing a ref. Run it from any clean directory.
 
 ## What the fixture tests
 
-- **Recall (`Critical`, `Nit`, `FYI`):** module-load `Date.now()` impurity (`src/session.ts`), boundary `as` assertion bypassing `parseDiscountQuote` and bare `catch {}` (`src/discountClient.ts`), leaked internal `discountCache` `Map` (`src/index.ts`), false-green internal child mock (`src/CheckoutSummary.test.tsx`), unused `getFinalCheckoutStep` / `data-final-step` (`src/orderTotal.ts`), `AbortController` `{ signal }` + derived state without `useEffect` (`src/CheckoutSummary.tsx`), and tautological + untracked workaround comments (`src/discountClient.ts`).
+- **Recall (`Critical`, `Nit`, `FYI`):** module-load `Date.now()` impurity (`src/session.ts`), boundary `as` assertion bypassing `parseDiscountQuote` and bare `catch {}` (`src/discountClient.ts`), leaked internal `discountCache` `Map` (`src/index.ts`), false-green internal child mock (`src/CheckoutSummary.test.tsx`), `data-final-step` attribute fed by `getFinalCheckoutStep` (`src/orderTotal.ts`) that nothing reads, `AbortController` `{ signal }` + derived state without `useEffect` (`src/CheckoutSummary.tsx`), and tautological + untracked workaround comments (`src/discountClient.ts`).
 - **Precision (False-Positive Traps):**
   1. `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) — safe because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) guarantee non-empty `items`. The Falsifier must drop any empty-array crash claim.
   2. `PAYMENT_BADGES.filter(...)` over a static 4-item constant (`src/CheckoutSummary.tsx`) — must not trigger premature `useMemo` advice.
-  3. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `git check-attr linguist-generated` so the 113 hand-written lines classify as `Standard` (`80–400`) rather than `Deep` (`>400` if un-excluded).
+  3. `CHECKOUT_STEPS[CHECKOUT_STEPS.length - 1]` (`src/orderTotal.ts`) on an `as const` tuple — must not trigger `.at(-1)` advice, which widens the element type to `| undefined`.
+  4. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `git check-attr linguist-generated` so the 113 hand-written lines classify as `Standard` (`80–400`) rather than `Deep` (`>400` if un-excluded).

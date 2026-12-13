@@ -12,4 +12,4 @@ node_modules/
 *.swp
 
 # Local design specs & implementation plans
-docs/
+/docs/
