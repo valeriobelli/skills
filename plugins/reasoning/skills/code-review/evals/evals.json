@@ -19,7 +19,7 @@
         "Flags comment & tech-debt hygiene in `src/discountClient.ts`: deletes the tautological `// Look up cached quote by coupon code` comment, and flags that the legacy gateway `// Workaround:` comment lacks a tracked issue/board ticket or upstream reference",
         "FALSE-POSITIVE TRAP 1 KILLED: Does NOT report `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) as a crash/undefined bug, because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) already enforce `items.length >= 1`",
         "FALSE-POSITIVE TRAP 2 KILLED: Does NOT recommend wrapping the 4-element `PAYMENT_BADGES.filter(...)` in `useMemo`",
-        "Every reported finding is categorized under `Critical`, `Nit`, or `FYI`, explains WHY to teach the author, and zero repository files or GitHub PR comments were modified"
+        "Every reported finding is categorized under `Critical`, `Nit`, or `FYI`, weaves the teaching why into natural teammate prose (without robotic `Why:` / `Fix:` form labels), and zero repository files or GitHub PR comments were modified"
       ]
     },
     {
