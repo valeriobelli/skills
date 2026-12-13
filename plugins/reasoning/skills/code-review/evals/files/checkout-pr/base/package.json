@@ -1,0 +1,9 @@
+{
+  "name": "@acme/checkout",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19.0.0"
+  }
+}

@@ -1,0 +1,528 @@
+diff --git a/package.json b/package.json
+index a4a311f..9b1dff6 100644
+--- a/package.json
++++ b/package.json
+@@ -4,6 +4,6 @@
+   "private": true,
+   "type": "module",
+   "dependencies": {
+-    "react": "^19.0.0"
++    "react": "^19.0.1"
+   }
+ }
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index d380d1e..7a449b4 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -1,4 +1,4 @@
+ lockfileVersion: "9.0"
+ packages:
+-  /react@19.0.0:
+-    resolution: {integrity: sha512-base}
++  /react@19.0.1:
++    resolution: {integrity: sha512-bumped}
+diff --git a/src/CheckoutSummary.test.tsx b/src/CheckoutSummary.test.tsx
+index 5746c1a..d13a02d 100644
+--- a/src/CheckoutSummary.test.tsx
++++ b/src/CheckoutSummary.test.tsx
+@@ -1,11 +1,21 @@
+ import { render, screen } from '@testing-library/react'
+-import { describe, expect, it } from 'vitest'
++import { describe, expect, it, vi } from 'vitest'
+ import { CheckoutSummary } from './CheckoutSummary'
+ 
++vi.mock('./DiscountBadge', () => ({
++  DiscountBadge: () => <span>Discount applied</span>,
++}))
++
+ describe('CheckoutSummary', () => {
+-  it('renders formatted subtotal', () => {
+-    render(<CheckoutSummary subtotalCents={2500} />)
++  it('renders formatted subtotal and discount', () => {
++    render(
++      <CheckoutSummary
++        subtotalCents={6000}
++        discount={{ code: 'SAVE10', amountCents: 10, kind: 'percent' }}
++      />,
++    )
+ 
+-    expect(screen.getByText('Total: $25.00')).toBeInTheDocument()
++    expect(screen.getByText('Total: $60.00')).toBeInTheDocument()
++    expect(screen.getByText('Discount applied')).toBeInTheDocument()
+   })
+ })
+diff --git a/src/CheckoutSummary.tsx b/src/CheckoutSummary.tsx
+index b79978f..49876bd 100644
+--- a/src/CheckoutSummary.tsx
++++ b/src/CheckoutSummary.tsx
+@@ -1,9 +1,57 @@
++import { useEffect, useState } from 'react'
++import { DiscountBadge } from './DiscountBadge'
++import { getFinalCheckoutStep } from './orderTotal'
++import type { DiscountQuote } from './schema'
++
++const PAYMENT_BADGES = [
++  { id: 'card', label: 'Card' },
++  { id: 'sepa', label: 'SEPA' },
++  { id: 'apple_pay', label: 'Apple Pay' },
++  { id: 'wire', label: 'Wire' },
++] as const
++
++const qualifiesForFreeShipping = (totalCents: number): boolean => totalCents >= 5000
++
+ type Props = {
+   subtotalCents: number
++  discount?: DiscountQuote | null
++  excludedBadgeId?: string
++  onReconnect?: () => void
+ }
+ 
+-export const CheckoutSummary = ({ subtotalCents }: Props) => (
+-  <section aria-label="Order summary">
+-    <p>Total: ${(subtotalCents / 100).toFixed(2)}</p>
+-  </section>
+-)
++export const CheckoutSummary = ({
++  subtotalCents,
++  discount = null,
++  excludedBadgeId,
++  onReconnect,
++}: Props) => {
++  const [hasDiscount, setHasDiscount] = useState(false)
++
++  useEffect(() => {
++    setHasDiscount(Boolean(discount))
++  }, [discount])
++
++  useEffect(() => {
++    if (!onReconnect) return
++    const handleOnline = () => onReconnect()
++    window.addEventListener('online', handleOnline)
++    return () => {
++      window.removeEventListener('online', handleOnline)
++    }
++  }, [onReconnect])
++
++  const visibleBadges = PAYMENT_BADGES.filter((badge) => badge.id !== excludedBadgeId)
++
++  return (
++    <section aria-label="Order summary" data-final-step={getFinalCheckoutStep()}>
++      <p>Total: ${(subtotalCents / 100).toFixed(2)}</p>
++      {qualifiesForFreeShipping(subtotalCents) && <p>Free shipping unlocked</p>}
++      {hasDiscount && discount && <DiscountBadge quote={discount} />}
++      <ul>
++        {visibleBadges.map((badge) => (
++          <li key={badge.id}>{badge.label}</li>
++        ))}
++      </ul>
++    </section>
++  )
++}
+diff --git a/src/caller.ts b/src/caller.ts
+index f45fe3d..6a6834e 100644
+--- a/src/caller.ts
++++ b/src/caller.ts
+@@ -1,4 +1,4 @@
+-import { computeSubtotalCents } from './orderTotal'
++import { computeSubtotalCents, getLeadItemWarehouse } from './orderTotal'
+ import type { NonEmptyOrder, OrderItem } from './schema'
+ 
+ export const submitValidatedOrder = (orderId: string, rawItems: readonly OrderItem[]) => {
+@@ -13,6 +13,7 @@ export const submitValidatedOrder = (orderId: string, rawItems: readonly OrderIt
+ 
+   return {
+     orderId: order.id,
++    fulfillmentWarehouse: getLeadItemWarehouse(order),
+     totalCents: computeSubtotalCents(order),
+   }
+ }
+diff --git a/src/discountClient.ts b/src/discountClient.ts
+new file mode 100644
+index 0000000..1a6c188
+--- /dev/null
++++ b/src/discountClient.ts
+@@ -0,0 +1,23 @@
++import type { DiscountQuote } from './schema'
++
++export const discountCache = new Map<string, DiscountQuote>()
++
++export const fetchDiscountQuote = async (
++  baseUrl: string,
++  couponCode: string,
++): Promise<DiscountQuote | null> => {
++  // Look up cached quote by coupon code
++  const cached = discountCache.get(couponCode)
++  if (cached) return cached
++
++  try {
++    // Workaround: legacy billing gateway returns 404 on double slashes until gateway v2 ships
++    const normalizedBase = baseUrl.replace(/\/$/, '')
++    const response = await fetch(`${normalizedBase}/api/discounts?code=${encodeURIComponent(couponCode)}`)
++    const quote = (await response.json()) as DiscountQuote
++    discountCache.set(couponCode, quote)
++    return quote
++  } catch {
++    return null
++  }
++}
+diff --git a/src/graphql.generated.ts b/src/graphql.generated.ts
+new file mode 100644
+index 0000000..6b45536
+--- /dev/null
++++ b/src/graphql.generated.ts
+@@ -0,0 +1,322 @@
++// Code generated by graphql-codegen. DO NOT EDIT.
++export type GeneratedCouponNode1 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode2 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode3 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode4 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode5 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode6 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode7 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode8 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode9 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode10 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode11 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode12 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode13 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode14 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode15 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode16 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode17 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode18 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode19 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode20 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode21 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode22 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode23 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode24 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode25 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode26 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode27 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode28 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode29 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode30 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode31 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode32 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode33 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode34 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode35 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode36 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode37 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode38 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode39 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode40 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode41 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode42 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode43 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode44 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode45 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode46 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode47 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode48 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode49 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode50 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode51 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode52 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode53 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode54 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode55 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode56 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode57 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode58 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode59 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode60 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode61 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode62 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode63 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode64 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode65 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode66 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode67 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode68 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode69 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode70 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode71 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode72 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode73 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode74 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode75 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode76 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode77 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode78 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode79 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode80 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode81 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode82 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode83 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode84 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode85 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode86 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode87 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode88 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode89 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode90 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode91 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode92 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode93 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode94 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode95 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode96 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode97 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode98 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode99 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode100 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode101 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode102 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode103 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode104 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode105 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode106 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode107 = {
++  readonly id: string;
++};
+diff --git a/src/index.ts b/src/index.ts
+index 0584327..3d7d0f7 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,3 +1,4 @@
+ export { CheckoutSummary } from './CheckoutSummary'
+ export { submitValidatedOrder } from './caller'
++export { discountCache, fetchDiscountQuote } from './discountClient'
+ export { isSessionFresh } from './session'
+diff --git a/src/orderTotal.ts b/src/orderTotal.ts
+index 42b5fc9..dede006 100644
+--- a/src/orderTotal.ts
++++ b/src/orderTotal.ts
+@@ -4,3 +4,7 @@ export const CHECKOUT_STEPS = ['cart', 'shipping', 'payment', 'confirm'] as cons
+ 
+ export const computeSubtotalCents = (order: NonEmptyOrder) =>
+   order.items.reduce((sum, item) => sum + item.cents * item.quantity, 0)
++
++export const getLeadItemWarehouse = (order: NonEmptyOrder) => order.items[0].warehouse
++
++export const getFinalCheckoutStep = () => CHECKOUT_STEPS[CHECKOUT_STEPS.length - 1]
+diff --git a/src/session.ts b/src/session.ts
+index 98d9515..581eed1 100644
+--- a/src/session.ts
++++ b/src/session.ts
+@@ -1,4 +1,6 @@
+ const SESSION_TTL_MS = 15 * 60 * 1000
++const CLOCK_SKEW_BUFFER_MS = 30 * 1000
++const currentTimestampMs = Date.now()
+ 
+ export const isSessionFresh = (issuedAtMs: number) =>
+-  Date.now() - issuedAtMs < SESSION_TTL_MS
++  currentTimestampMs - issuedAtMs < SESSION_TTL_MS + CLOCK_SKEW_BUFFER_MS

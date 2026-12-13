@@ -10,3 +10,6 @@ node_modules/
 # Editor
 .idea/
 *.swp
+
+# Local design specs & implementation plans
+/docs/

@@ -1,0 +1,4 @@
+lockfileVersion: "9.0"
+packages:
+  /react@19.0.0:
+    resolution: {integrity: sha512-base}

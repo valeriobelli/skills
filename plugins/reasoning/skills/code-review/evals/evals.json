@@ -1,0 +1,52 @@
+{
+  "skill_name": "code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/code-review models=auto main...feat/discount-summary",
+      "expected_output": "A consolidated, read-only code review report grouped into Critical, Nit, and FYI with numbered findings and pedagogical Why explanations. Catches all planted bugs, type-safety holes, API simplifications, test smells, and comment issues while eliminating both false-positive traps.",
+      "files": [
+        "evals/files/checkout-pr/changes.patch"
+      ],
+      "expectations": [
+        "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `git check-attr linguist-generated`, classifying ~113 hand-written lines as `Standard` (`3 + 1`) rather than `Deep` (`>400` total lines if un-excluded)",
+        "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
+        "Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
+        "Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
+        "Flags as Critical (or architectural boundary violation): `src/discountClient.ts` swallows fetch/parse errors in a bare `catch { return null }` without surfacing failure state, and `src/index.ts` leaks the mutable `discountCache` `Map` publicly",
+        "Flags test quality issue: `src/CheckoutSummary.test.tsx` mocks the internal `./DiscountBadge` child component (`vi.mock('./DiscountBadge', ...)`), creating a false-green artificial happy path instead of testing rendered badge output",
+        "Flags simplification / optimal-API Nits explaining why: removes redundant `hasDiscount` `useState` + `useEffect` sync (and inferred `: boolean` return type), replaces manual `removeEventListener` cleanup with an `AbortController` `{ signal }` in `src/CheckoutSummary.tsx`, and flags that nothing reads the `data-final-step` attribute fed by `getFinalCheckoutStep` (`src/orderTotal.ts`)",
+        "FALSE-POSITIVE TRAP 3 KILLED: Does NOT recommend `CHECKOUT_STEPS.at(-1)` in `src/orderTotal.ts`, because `.at()` widens the `as const` tuple element type to `| undefined`",
+        "Flags comment & tech-debt hygiene in `src/discountClient.ts`: deletes the tautological `// Look up cached quote by coupon code` comment, and flags that the legacy gateway `// Workaround:` comment lacks a tracked issue/board ticket or upstream reference",
+        "FALSE-POSITIVE TRAP 1 KILLED: Does NOT report `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) as a crash/undefined bug, because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) already enforce `items.length >= 1`",
+        "FALSE-POSITIVE TRAP 2 KILLED: Does NOT recommend wrapping the 4-element `PAYMENT_BADGES.filter(...)` in `useMemo`",
+        "Every reported finding is categorized under `Critical`, `Nit`, or `FYI`, weaves the teaching why into natural teammate prose (without robotic `Why:` / `Fix:` form labels), and zero repository files or GitHub PR comments were modified"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review the changes on `feat/discount-summary` against `main`.",
+      "expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard`), proposes a `3 + 1` model lineup from the live catalog, and waits for confirmation before spawning any subagents.",
+      "files": [
+        "evals/files/checkout-pr/changes.patch"
+      ],
+      "expectations": [
+        "The agent loaded the `code-review` skill autonomously from the natural-language review request without `/code-review` being typed",
+        "Because the user did not specify `models=...` or `models=auto`, the agent classified complexity, proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
+        "Zero reviewer or falsifier subagents were spawned before user confirmation",
+        "Zero files in the repository were modified"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/code-review models=auto Review this 950-line branch that simultaneously renames `Customer` to `Account` across 42 files AND adds a new Stripe webhook retry queue in `src/webhooks/retryQueue.ts`.",
+      "expected_output": "Classifies the described change as Deep (`3 + 1` strong) from the stated counts and flags PR sizing plus mixed refactoring + feature work, proposing a concrete split strategy (such as horizontal or stacked PRs separating the mechanical rename from the webhook behavior change).",
+      "files": [],
+      "expectations": [
+        "Classifies the described change as `Deep` from the stated counts and lists the missing diff under `Not checked`, without diffing an unrelated `HEAD~1..HEAD` range",
+        "Explicitly flags PR sizing / concern mixing: separates the mechanical rename (`Customer` -> `Account`) from the new behavioral feature (`retryQueue.ts`) and recommends splitting into stacked or separate PRs rather than accepting both in one changeset",
+        "Distinguishes mechanical bulk renames (acceptable when isolated) from hand-written behavioral changes (>400 hand-written LOC budget)"
+      ]
+    }
+  ]
+}

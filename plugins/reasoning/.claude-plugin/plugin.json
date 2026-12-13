@@ -1,7 +1,7 @@
 {
   "name": "reasoning",
-  "version": "0.1.0",
-  "description": "Planning and decision-quality skills. Includes council, an adversarial multi-agent debate skill that stress-tests high-stakes plans.",
+  "version": "0.2.0",
+  "description": "Planning, code review, and decision-quality skills. Includes code-review, council, and decompose.",
   "author": {
     "name": "Valerio Belli"
   }
