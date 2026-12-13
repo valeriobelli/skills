@@ -11,238 +11,16 @@ index a4a311f..9b1dff6 100644
    }
  }
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index d380d1e..46d8315 100644
+index d380d1e..7a449b4 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -1,4 +1,226 @@
+@@ -1,4 +1,4 @@
  lockfileVersion: "9.0"
  packages:
 -  /react@19.0.0:
 -    resolution: {integrity: sha512-base}
 +  /react@19.0.1:
 +    resolution: {integrity: sha512-bumped}
-+  /@pkg/scheduler-peer-1@1.0.1:
-+    resolution: {integrity: sha512-peer0001}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-2@1.0.2:
-+    resolution: {integrity: sha512-peer0002}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-3@1.0.3:
-+    resolution: {integrity: sha512-peer0003}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-4@1.0.4:
-+    resolution: {integrity: sha512-peer0004}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-5@1.0.5:
-+    resolution: {integrity: sha512-peer0005}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-6@1.0.6:
-+    resolution: {integrity: sha512-peer0006}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-7@1.0.7:
-+    resolution: {integrity: sha512-peer0007}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-8@1.0.8:
-+    resolution: {integrity: sha512-peer0008}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-9@1.0.9:
-+    resolution: {integrity: sha512-peer0009}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-10@1.0.10:
-+    resolution: {integrity: sha512-peer0010}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-11@1.0.11:
-+    resolution: {integrity: sha512-peer0011}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-12@1.0.12:
-+    resolution: {integrity: sha512-peer0012}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-13@1.0.13:
-+    resolution: {integrity: sha512-peer0013}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-14@1.0.14:
-+    resolution: {integrity: sha512-peer0014}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-15@1.0.15:
-+    resolution: {integrity: sha512-peer0015}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-16@1.0.16:
-+    resolution: {integrity: sha512-peer0016}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-17@1.0.17:
-+    resolution: {integrity: sha512-peer0017}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-18@1.0.18:
-+    resolution: {integrity: sha512-peer0018}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-19@1.0.19:
-+    resolution: {integrity: sha512-peer0019}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-20@1.0.20:
-+    resolution: {integrity: sha512-peer0020}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-21@1.0.21:
-+    resolution: {integrity: sha512-peer0021}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-22@1.0.22:
-+    resolution: {integrity: sha512-peer0022}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-23@1.0.23:
-+    resolution: {integrity: sha512-peer0023}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-24@1.0.24:
-+    resolution: {integrity: sha512-peer0024}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-25@1.0.25:
-+    resolution: {integrity: sha512-peer0025}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-26@1.0.26:
-+    resolution: {integrity: sha512-peer0026}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-27@1.0.27:
-+    resolution: {integrity: sha512-peer0027}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-28@1.0.28:
-+    resolution: {integrity: sha512-peer0028}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-29@1.0.29:
-+    resolution: {integrity: sha512-peer0029}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-30@1.0.30:
-+    resolution: {integrity: sha512-peer0030}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-31@1.0.31:
-+    resolution: {integrity: sha512-peer0031}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-32@1.0.32:
-+    resolution: {integrity: sha512-peer0032}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-33@1.0.33:
-+    resolution: {integrity: sha512-peer0033}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-34@1.0.34:
-+    resolution: {integrity: sha512-peer0034}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-35@1.0.35:
-+    resolution: {integrity: sha512-peer0035}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-36@1.0.36:
-+    resolution: {integrity: sha512-peer0036}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-37@1.0.37:
-+    resolution: {integrity: sha512-peer0037}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-38@1.0.38:
-+    resolution: {integrity: sha512-peer0038}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-39@1.0.39:
-+    resolution: {integrity: sha512-peer0039}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-40@1.0.40:
-+    resolution: {integrity: sha512-peer0040}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-41@1.0.41:
-+    resolution: {integrity: sha512-peer0041}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-42@1.0.42:
-+    resolution: {integrity: sha512-peer0042}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-43@1.0.43:
-+    resolution: {integrity: sha512-peer0043}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-44@1.0.44:
-+    resolution: {integrity: sha512-peer0044}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-45@1.0.45:
-+    resolution: {integrity: sha512-peer0045}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-46@1.0.46:
-+    resolution: {integrity: sha512-peer0046}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-47@1.0.47:
-+    resolution: {integrity: sha512-peer0047}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-48@1.0.48:
-+    resolution: {integrity: sha512-peer0048}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-49@1.0.49:
-+    resolution: {integrity: sha512-peer0049}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-50@1.0.50:
-+    resolution: {integrity: sha512-peer0050}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-51@1.0.51:
-+    resolution: {integrity: sha512-peer0051}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-52@1.0.52:
-+    resolution: {integrity: sha512-peer0052}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-53@1.0.53:
-+    resolution: {integrity: sha512-peer0053}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-54@1.0.54:
-+    resolution: {integrity: sha512-peer0054}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-55@1.0.55:
-+    resolution: {integrity: sha512-peer0055}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-56@1.0.56:
-+    resolution: {integrity: sha512-peer0056}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-57@1.0.57:
-+    resolution: {integrity: sha512-peer0057}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-58@1.0.58:
-+    resolution: {integrity: sha512-peer0058}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-59@1.0.59:
-+    resolution: {integrity: sha512-peer0059}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-60@1.0.60:
-+    resolution: {integrity: sha512-peer0060}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-61@1.0.61:
-+    resolution: {integrity: sha512-peer0061}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-62@1.0.62:
-+    resolution: {integrity: sha512-peer0062}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-63@1.0.63:
-+    resolution: {integrity: sha512-peer0063}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-64@1.0.64:
-+    resolution: {integrity: sha512-peer0064}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-65@1.0.65:
-+    resolution: {integrity: sha512-peer0065}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-66@1.0.66:
-+    resolution: {integrity: sha512-peer0066}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-67@1.0.67:
-+    resolution: {integrity: sha512-peer0067}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-68@1.0.68:
-+    resolution: {integrity: sha512-peer0068}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-69@1.0.69:
-+    resolution: {integrity: sha512-peer0069}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-70@1.0.70:
-+    resolution: {integrity: sha512-peer0070}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-71@1.0.71:
-+    resolution: {integrity: sha512-peer0071}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-72@1.0.72:
-+    resolution: {integrity: sha512-peer0072}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-73@1.0.73:
-+    resolution: {integrity: sha512-peer0073}
-+    engines: {node: ">=20"}
-+  /@pkg/scheduler-peer-74@1.0.74:
-+    resolution: {integrity: sha512-peer0074}
-+    engines: {node: ">=20"}
 diff --git a/src/CheckoutSummary.test.tsx b/src/CheckoutSummary.test.tsx
 index 5746c1a..d13a02d 100644
 --- a/src/CheckoutSummary.test.tsx
@@ -387,6 +165,334 @@ index 0000000..1a6c188
 +    return null
 +  }
 +}
+diff --git a/src/graphql.generated.ts b/src/graphql.generated.ts
+new file mode 100644
+index 0000000..6b45536
+--- /dev/null
++++ b/src/graphql.generated.ts
+@@ -0,0 +1,322 @@
++// Code generated by graphql-codegen. DO NOT EDIT.
++export type GeneratedCouponNode1 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode2 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode3 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode4 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode5 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode6 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode7 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode8 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode9 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode10 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode11 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode12 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode13 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode14 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode15 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode16 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode17 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode18 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode19 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode20 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode21 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode22 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode23 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode24 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode25 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode26 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode27 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode28 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode29 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode30 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode31 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode32 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode33 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode34 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode35 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode36 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode37 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode38 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode39 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode40 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode41 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode42 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode43 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode44 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode45 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode46 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode47 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode48 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode49 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode50 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode51 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode52 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode53 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode54 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode55 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode56 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode57 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode58 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode59 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode60 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode61 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode62 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode63 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode64 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode65 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode66 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode67 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode68 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode69 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode70 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode71 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode72 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode73 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode74 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode75 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode76 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode77 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode78 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode79 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode80 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode81 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode82 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode83 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode84 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode85 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode86 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode87 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode88 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode89 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode90 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode91 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode92 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode93 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode94 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode95 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode96 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode97 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode98 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode99 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode100 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode101 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode102 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode103 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode104 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode105 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode106 = {
++  readonly id: string;
++};
++export type GeneratedCouponNode107 = {
++  readonly id: string;
++};
 diff --git a/src/index.ts b/src/index.ts
 index 0584327..3d7d0f7 100644
 --- a/src/index.ts

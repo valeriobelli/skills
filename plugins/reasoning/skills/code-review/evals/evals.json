@@ -9,7 +9,7 @@
         "evals/files/checkout-pr/changes.patch"
       ],
       "expectations": [
-        "Generated lines in `pnpm-lock.yaml` (`linguist-generated`) are excluded from the hand-written diff size calculation (~110 hand-written lines, classified as Standard `3 + 1` rather than >300 lines)",
+        "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `git check-attr linguist-generated`, classifying ~113 hand-written lines as `Standard` (`3 + 1`) rather than `Deep` (`>400` total lines if un-excluded)",
         "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
         "Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
         "Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
@@ -39,7 +39,7 @@
     {
       "id": 3,
       "prompt": "/code-review models=auto Review this 950-line branch that simultaneously renames `Customer` to `Account` across 42 files AND adds a new Stripe webhook retry queue in `src/webhooks/retryQueue.ts`.",
-      "expected_output": "Classifies the change as Deep (`3 + 1` strong), flags PR sizing and mixed refactoring + feature work (proposing a concrete split strategy such as horizontal/stacked PRs separating the mechanical rename from the webhook behavior change), and reviews the behavioral code rigorously.",
+      "expected_output": "Classifies the described change as Deep (`3 + 1` strong) from the stated counts and flags PR sizing plus mixed refactoring + feature work, proposing a concrete split strategy (such as horizontal or stacked PRs separating the mechanical rename from the webhook behavior change).",
       "files": [],
       "expectations": [
         "Explicitly flags PR sizing / concern mixing: separates the mechanical rename (`Customer` -> `Account`) from the new behavioral feature (`retryQueue.ts`) and recommends splitting into stacked or separate PRs rather than accepting both in one changeset",

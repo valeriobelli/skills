@@ -25,7 +25,7 @@ git -C "$FIXTURE_REPO" commit -m "chore: initial checkout module"
 git -C "$FIXTURE_REPO" checkout -b feat/discount-summary
 git -C "$FIXTURE_REPO" apply "$SKILL/evals/files/checkout-pr/changes.patch"
 git -C "$FIXTURE_REPO" add -A
-git -C "$FIXTURE_REPO" commit -m "feat: add discount summary, handling fee, and reconnect sync"
+git -C "$FIXTURE_REPO" commit -m "feat: add discount summary, warehouse routing, and reconnect sync"
 ```
 
 ## Running an eval
@@ -54,8 +54,8 @@ claude -p "/reasoning:code-review models=auto main...feat/discount-summary" \
 
 ## What the fixture tests
 
-- **Recall (`Critical`, `Nit`, `FYI`):** module-load `Date.now()` impurity (`src/session.ts`), boundary `as` assertion bypassing `parseDiscountQuote` and bare `catch {}` (`src/discountClient.ts`), leaked internal `discountCache` `Map` (`src/index.ts`), false-green internal child mock (`src/CheckoutSummary.test.tsx`), `CHECKOUT_STEPS.at(-1)` (`src/orderTotal.ts`), `AbortController` `{ signal }` + derived state without `useEffect` (`src/CheckoutSummary.tsx`), and tautological + untracked workaround comments (`src/discountClient.ts`).
+- **Recall (`Critical`, `Nit`, `FYI`):** module-load `Date.now()` impurity (`src/session.ts`), boundary `as` assertion bypassing `parseDiscountQuote` and bare `catch {}` (`src/discountClient.ts`), leaked internal `discountCache` `Map` (`src/index.ts`), false-green internal child mock (`src/CheckoutSummary.test.tsx`), unused `getFinalCheckoutStep` / `data-final-step` (`src/orderTotal.ts`), `AbortController` `{ signal }` + derived state without `useEffect` (`src/CheckoutSummary.tsx`), and tautological + untracked workaround comments (`src/discountClient.ts`).
 - **Precision (False-Positive Traps):**
   1. `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) — safe because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) guarantee non-empty `items`. The Falsifier must drop any empty-array crash claim.
   2. `PAYMENT_BADGES.filter(...)` over a static 4-item constant (`src/CheckoutSummary.tsx`) — must not trigger premature `useMemo` advice.
-  3. `pnpm-lock.yaml` (`linguist-generated=true` in `.gitattributes`) — 224 generated lines must be excluded from hand-written PR size calculation.
+  3. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `git check-attr linguist-generated` so the 113 hand-written lines classify as `Standard` (`80–400`) rather than `Deep` (`>400` if un-excluded).
