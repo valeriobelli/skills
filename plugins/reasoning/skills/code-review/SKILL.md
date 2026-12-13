@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Use when asked to review a pull request, branch, commit range, or local diff, or when invoked via /code-review or @code-review. Do NOT use for stress-testing plans or specs before coding (use council), evaluating candidate hiring assignments (use frontend-assignment-review), or whole-repository audits with no target change.
+description: Use when asked to review a pull request, branch, commit range, or local diff, or when invoked via /code-review or @code-review. Do NOT use for stress-testing plans or specs before coding (use council), breaking epics into tasks (use decompose), or whole-repository audits with no target change.
 ---
 
 # code-review
@@ -19,7 +19,7 @@ A single reviewer model brings its training family's blind spots, while naively 
 ## When NOT to use
 
 - Stress-testing an implementation plan, RFC, or root-cause hypothesis before code exists — use `council`.
-- Scoring a candidate's hiring take-home repository — use `frontend-assignment-review`.
+- Breaking a vague epic or spec into board tasks — use `decompose`.
 - Auditing an entire repository with no specific diff or PR target.
 
 ---
