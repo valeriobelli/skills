@@ -92,8 +92,8 @@ In `$WORK`, collect three deterministic inputs yourself (do not spawn a subagent
 
 **Resolve concrete model IDs & provider restrictions (never guess IDs from memory):**
 - **OpenCode:**
-  1. **Check provider restrictions from `$ORIG_DIR` (never `$WORK` under `$TMPDIR`):** if the `subagent-routing` skill's `scripts/routing.mjs` is installed, run `node <routing.mjs> context --provider <session provider>` from `$ORIG_DIR`. Whenever `restricted` is `true` or `null` (fail closed), keep every subagent on the session's provider; when `candidates` is an object, restrict choices to providers/models permitted there (`$WORK` is an isolated worktree of `$ORIG_DIR`, not an external repository). Without `subagent-routing`, check `${SUBAGENT_ROUTING_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/subagent-routing}/routes.json` if present against `$ORIG_DIR`, and fail closed to the session's provider if the file is unreadable or invalid.
-  2. Query the live model catalogue (`tools.opencode.models`). Prefer distinct model families (e.g., Anthropic, Google, OpenAI, Z.ai, DeepSeek) among allowed active models to decorrelate blind spots, and skip models with `input: 0` (free endpoints often log prompts). (An aggregator provider such as `openrouter` or `github-copilot` provides cross-family diversity while staying on one provider.)
+  1. **Check provider restrictions from `$ORIG_DIR` (never `$WORK` under `$TMPDIR`):** if the `subagent-routing` skill's `scripts/routing.mjs` is installed, run `node <routing.mjs> context --provider <session provider>` from `$ORIG_DIR`. Whenever `restricted` is `true` or `null`, **or** `candidates` is `null` (the default when no `routes.json` exists), keep every subagent on the session's provider (fail closed); when `candidates` is an object, restrict choices to the model references listed there (`$WORK` is an isolated worktree of `$ORIG_DIR`, not an external repository). Without `subagent-routing`, check `${SUBAGENT_ROUTING_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/subagent-routing}/routes.json` against `$ORIG_DIR`, and stay on the session's provider if the file is missing, unreadable, or invalid. Models or providers the user names explicitly (`models=`, `challenger=`, or in prose) override this default.
+  2. Query the live model catalogue (`tools.opencode.models`). Prefer distinct model families (e.g., Anthropic, Google, OpenAI, Z.ai, DeepSeek) among allowed active models to decorrelate blind spots, and skip models whose base `cost` entry (the one without `tier`) has `input: 0` (free endpoints often log prompts). An empty `cost` list means the price is unknown, not free. (An aggregator provider such as `openrouter` or `github-copilot` provides cross-family diversity while staying on one provider.)
 - **Claude Code:** talks to one provider via aliases (`haiku`, `sonnet`, `opus`). Use tier diversity (`haiku` + `sonnet` for Light; `haiku` + `sonnet` + `opus` or `2× sonnet` + `opus` for Standard; `2× sonnet` + `opus` for Deep) with `opus` as Falsifier, and note the single-provider constraint in one line. If `Agent` exposes no `model` parameter (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`), omit `model`.
 - **Other harnesses:** omit `model` if subagent model selection is unsupported, and note it once.
 
@@ -103,7 +103,7 @@ In `$WORK`, collect three deterministic inputs yourself (do not spawn a subagent
 
 ### Step 3 — Spawn parallel read-only reviewers
 
-Read `references/reviewer.md` and dispatch all 2 (`Light`) or 3 (`Standard`/`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code).
+Read `references/reviewer.md` and dispatch all 2 (`Light`) or 3 (`Standard`/`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
 
 Each reviewer prompt must contain:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
@@ -127,7 +127,7 @@ When all reviewers finish, normalize their candidate items **before** launching 
 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
-Read `references/challenger.md` and spawn **one** high-reasoning `large` Falsifier subagent, passing:
+Read `references/challenger.md` and spawn **one** high-reasoning `large` Falsifier subagent (with its resolved `model` passed explicitly, as in Step 3), passing:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. PR intent / AC summary, hand-written vs. generated diff stats, and applicable `AGENTS.md` / `CLAUDE.md` paths.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).

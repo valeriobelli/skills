@@ -8,13 +8,14 @@ Behaviour evals for `code-review` live in `evals.json`, backed by a reproducible
 
 ## Materialize the fixture repository
 
-`files/checkout-pr/` stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. Materialize a temporary git repository before running Eval 1 or Eval 2:
+`files/checkout-pr/` stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running Eval 1 or Eval 2:
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"
 FIXTURE_REPO="$(mktemp -d)/checkout-pr"
 mkdir -p "$FIXTURE_REPO"
 cp -R "$SKILL/evals/files/checkout-pr/base/." "$FIXTURE_REPO/"
+mv "$FIXTURE_REPO/AGENTS.md.fixture" "$FIXTURE_REPO/AGENTS.md"
 
 git -C "$FIXTURE_REPO" init -b main
 git -C "$FIXTURE_REPO" config user.email "eval@example.com"
