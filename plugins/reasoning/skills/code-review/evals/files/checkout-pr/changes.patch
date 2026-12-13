@@ -1,0 +1,422 @@
+diff --git a/package.json b/package.json
+index a4a311f..9b1dff6 100644
+--- a/package.json
++++ b/package.json
+@@ -4,6 +4,6 @@
+   "private": true,
+   "type": "module",
+   "dependencies": {
+-    "react": "^19.0.0"
++    "react": "^19.0.1"
+   }
+ }
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index d380d1e..46d8315 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -1,4 +1,226 @@
+ lockfileVersion: "9.0"
+ packages:
+-  /react@19.0.0:
+-    resolution: {integrity: sha512-base}
++  /react@19.0.1:
++    resolution: {integrity: sha512-bumped}
++  /@pkg/scheduler-peer-1@1.0.1:
++    resolution: {integrity: sha512-peer0001}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-2@1.0.2:
++    resolution: {integrity: sha512-peer0002}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-3@1.0.3:
++    resolution: {integrity: sha512-peer0003}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-4@1.0.4:
++    resolution: {integrity: sha512-peer0004}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-5@1.0.5:
++    resolution: {integrity: sha512-peer0005}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-6@1.0.6:
++    resolution: {integrity: sha512-peer0006}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-7@1.0.7:
++    resolution: {integrity: sha512-peer0007}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-8@1.0.8:
++    resolution: {integrity: sha512-peer0008}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-9@1.0.9:
++    resolution: {integrity: sha512-peer0009}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-10@1.0.10:
++    resolution: {integrity: sha512-peer0010}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-11@1.0.11:
++    resolution: {integrity: sha512-peer0011}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-12@1.0.12:
++    resolution: {integrity: sha512-peer0012}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-13@1.0.13:
++    resolution: {integrity: sha512-peer0013}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-14@1.0.14:
++    resolution: {integrity: sha512-peer0014}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-15@1.0.15:
++    resolution: {integrity: sha512-peer0015}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-16@1.0.16:
++    resolution: {integrity: sha512-peer0016}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-17@1.0.17:
++    resolution: {integrity: sha512-peer0017}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-18@1.0.18:
++    resolution: {integrity: sha512-peer0018}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-19@1.0.19:
++    resolution: {integrity: sha512-peer0019}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-20@1.0.20:
++    resolution: {integrity: sha512-peer0020}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-21@1.0.21:
++    resolution: {integrity: sha512-peer0021}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-22@1.0.22:
++    resolution: {integrity: sha512-peer0022}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-23@1.0.23:
++    resolution: {integrity: sha512-peer0023}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-24@1.0.24:
++    resolution: {integrity: sha512-peer0024}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-25@1.0.25:
++    resolution: {integrity: sha512-peer0025}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-26@1.0.26:
++    resolution: {integrity: sha512-peer0026}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-27@1.0.27:
++    resolution: {integrity: sha512-peer0027}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-28@1.0.28:
++    resolution: {integrity: sha512-peer0028}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-29@1.0.29:
++    resolution: {integrity: sha512-peer0029}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-30@1.0.30:
++    resolution: {integrity: sha512-peer0030}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-31@1.0.31:
++    resolution: {integrity: sha512-peer0031}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-32@1.0.32:
++    resolution: {integrity: sha512-peer0032}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-33@1.0.33:
++    resolution: {integrity: sha512-peer0033}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-34@1.0.34:
++    resolution: {integrity: sha512-peer0034}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-35@1.0.35:
++    resolution: {integrity: sha512-peer0035}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-36@1.0.36:
++    resolution: {integrity: sha512-peer0036}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-37@1.0.37:
++    resolution: {integrity: sha512-peer0037}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-38@1.0.38:
++    resolution: {integrity: sha512-peer0038}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-39@1.0.39:
++    resolution: {integrity: sha512-peer0039}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-40@1.0.40:
++    resolution: {integrity: sha512-peer0040}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-41@1.0.41:
++    resolution: {integrity: sha512-peer0041}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-42@1.0.42:
++    resolution: {integrity: sha512-peer0042}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-43@1.0.43:
++    resolution: {integrity: sha512-peer0043}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-44@1.0.44:
++    resolution: {integrity: sha512-peer0044}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-45@1.0.45:
++    resolution: {integrity: sha512-peer0045}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-46@1.0.46:
++    resolution: {integrity: sha512-peer0046}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-47@1.0.47:
++    resolution: {integrity: sha512-peer0047}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-48@1.0.48:
++    resolution: {integrity: sha512-peer0048}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-49@1.0.49:
++    resolution: {integrity: sha512-peer0049}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-50@1.0.50:
++    resolution: {integrity: sha512-peer0050}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-51@1.0.51:
++    resolution: {integrity: sha512-peer0051}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-52@1.0.52:
++    resolution: {integrity: sha512-peer0052}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-53@1.0.53:
++    resolution: {integrity: sha512-peer0053}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-54@1.0.54:
++    resolution: {integrity: sha512-peer0054}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-55@1.0.55:
++    resolution: {integrity: sha512-peer0055}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-56@1.0.56:
++    resolution: {integrity: sha512-peer0056}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-57@1.0.57:
++    resolution: {integrity: sha512-peer0057}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-58@1.0.58:
++    resolution: {integrity: sha512-peer0058}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-59@1.0.59:
++    resolution: {integrity: sha512-peer0059}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-60@1.0.60:
++    resolution: {integrity: sha512-peer0060}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-61@1.0.61:
++    resolution: {integrity: sha512-peer0061}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-62@1.0.62:
++    resolution: {integrity: sha512-peer0062}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-63@1.0.63:
++    resolution: {integrity: sha512-peer0063}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-64@1.0.64:
++    resolution: {integrity: sha512-peer0064}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-65@1.0.65:
++    resolution: {integrity: sha512-peer0065}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-66@1.0.66:
++    resolution: {integrity: sha512-peer0066}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-67@1.0.67:
++    resolution: {integrity: sha512-peer0067}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-68@1.0.68:
++    resolution: {integrity: sha512-peer0068}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-69@1.0.69:
++    resolution: {integrity: sha512-peer0069}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-70@1.0.70:
++    resolution: {integrity: sha512-peer0070}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-71@1.0.71:
++    resolution: {integrity: sha512-peer0071}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-72@1.0.72:
++    resolution: {integrity: sha512-peer0072}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-73@1.0.73:
++    resolution: {integrity: sha512-peer0073}
++    engines: {node: ">=20"}
++  /@pkg/scheduler-peer-74@1.0.74:
++    resolution: {integrity: sha512-peer0074}
++    engines: {node: ">=20"}
+diff --git a/src/CheckoutSummary.test.tsx b/src/CheckoutSummary.test.tsx
+index 5746c1a..d13a02d 100644
+--- a/src/CheckoutSummary.test.tsx
++++ b/src/CheckoutSummary.test.tsx
+@@ -1,11 +1,21 @@
+ import { render, screen } from '@testing-library/react'
+-import { describe, expect, it } from 'vitest'
++import { describe, expect, it, vi } from 'vitest'
+ import { CheckoutSummary } from './CheckoutSummary'
+ 
++vi.mock('./DiscountBadge', () => ({
++  DiscountBadge: () => <span>Discount applied</span>,
++}))
++
+ describe('CheckoutSummary', () => {
+-  it('renders formatted subtotal', () => {
+-    render(<CheckoutSummary subtotalCents={2500} />)
++  it('renders formatted subtotal and discount', () => {
++    render(
++      <CheckoutSummary
++        subtotalCents={6000}
++        discount={{ code: 'SAVE10', amountCents: 10, kind: 'percent' }}
++      />,
++    )
+ 
+-    expect(screen.getByText('Total: $25.00')).toBeInTheDocument()
++    expect(screen.getByText('Total: $60.00')).toBeInTheDocument()
++    expect(screen.getByText('Discount applied')).toBeInTheDocument()
+   })
+ })
+diff --git a/src/CheckoutSummary.tsx b/src/CheckoutSummary.tsx
+index b79978f..49876bd 100644
+--- a/src/CheckoutSummary.tsx
++++ b/src/CheckoutSummary.tsx
+@@ -1,9 +1,57 @@
++import { useEffect, useState } from 'react'
++import { DiscountBadge } from './DiscountBadge'
++import { getFinalCheckoutStep } from './orderTotal'
++import type { DiscountQuote } from './schema'
++
++const PAYMENT_BADGES = [
++  { id: 'card', label: 'Card' },
++  { id: 'sepa', label: 'SEPA' },
++  { id: 'apple_pay', label: 'Apple Pay' },
++  { id: 'wire', label: 'Wire' },
++] as const
++
++const qualifiesForFreeShipping = (totalCents: number): boolean => totalCents >= 5000
++
+ type Props = {
+   subtotalCents: number
++  discount?: DiscountQuote | null
++  excludedBadgeId?: string
++  onReconnect?: () => void
+ }
+ 
+-export const CheckoutSummary = ({ subtotalCents }: Props) => (
+-  <section aria-label="Order summary">
+-    <p>Total: ${(subtotalCents / 100).toFixed(2)}</p>
+-  </section>
+-)
++export const CheckoutSummary = ({
++  subtotalCents,
++  discount = null,
++  excludedBadgeId,
++  onReconnect,
++}: Props) => {
++  const [hasDiscount, setHasDiscount] = useState(false)
++
++  useEffect(() => {
++    setHasDiscount(Boolean(discount))
++  }, [discount])
++
++  useEffect(() => {
++    if (!onReconnect) return
++    const handleOnline = () => onReconnect()
++    window.addEventListener('online', handleOnline)
++    return () => {
++      window.removeEventListener('online', handleOnline)
++    }
++  }, [onReconnect])
++
++  const visibleBadges = PAYMENT_BADGES.filter((badge) => badge.id !== excludedBadgeId)
++
++  return (
++    <section aria-label="Order summary" data-final-step={getFinalCheckoutStep()}>
++      <p>Total: ${(subtotalCents / 100).toFixed(2)}</p>
++      {qualifiesForFreeShipping(subtotalCents) && <p>Free shipping unlocked</p>}
++      {hasDiscount && discount && <DiscountBadge quote={discount} />}
++      <ul>
++        {visibleBadges.map((badge) => (
++          <li key={badge.id}>{badge.label}</li>
++        ))}
++      </ul>
++    </section>
++  )
++}
+diff --git a/src/caller.ts b/src/caller.ts
+index f45fe3d..6a6834e 100644
+--- a/src/caller.ts
++++ b/src/caller.ts
+@@ -1,4 +1,4 @@
+-import { computeSubtotalCents } from './orderTotal'
++import { computeSubtotalCents, getLeadItemWarehouse } from './orderTotal'
+ import type { NonEmptyOrder, OrderItem } from './schema'
+ 
+ export const submitValidatedOrder = (orderId: string, rawItems: readonly OrderItem[]) => {
+@@ -13,6 +13,7 @@ export const submitValidatedOrder = (orderId: string, rawItems: readonly OrderIt
+ 
+   return {
+     orderId: order.id,
++    fulfillmentWarehouse: getLeadItemWarehouse(order),
+     totalCents: computeSubtotalCents(order),
+   }
+ }
+diff --git a/src/discountClient.ts b/src/discountClient.ts
+new file mode 100644
+index 0000000..1a6c188
+--- /dev/null
++++ b/src/discountClient.ts
+@@ -0,0 +1,23 @@
++import type { DiscountQuote } from './schema'
++
++export const discountCache = new Map<string, DiscountQuote>()
++
++export const fetchDiscountQuote = async (
++  baseUrl: string,
++  couponCode: string,
++): Promise<DiscountQuote | null> => {
++  // Look up cached quote by coupon code
++  const cached = discountCache.get(couponCode)
++  if (cached) return cached
++
++  try {
++    // Workaround: legacy billing gateway returns 404 on double slashes until gateway v2 ships
++    const normalizedBase = baseUrl.replace(/\/$/, '')
++    const response = await fetch(`${normalizedBase}/api/discounts?code=${encodeURIComponent(couponCode)}`)
++    const quote = (await response.json()) as DiscountQuote
++    discountCache.set(couponCode, quote)
++    return quote
++  } catch {
++    return null
++  }
++}
+diff --git a/src/index.ts b/src/index.ts
+index 0584327..3d7d0f7 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,3 +1,4 @@
+ export { CheckoutSummary } from './CheckoutSummary'
+ export { submitValidatedOrder } from './caller'
++export { discountCache, fetchDiscountQuote } from './discountClient'
+ export { isSessionFresh } from './session'
+diff --git a/src/orderTotal.ts b/src/orderTotal.ts
+index 42b5fc9..dede006 100644
+--- a/src/orderTotal.ts
++++ b/src/orderTotal.ts
+@@ -4,3 +4,7 @@ export const CHECKOUT_STEPS = ['cart', 'shipping', 'payment', 'confirm'] as cons
+ 
+ export const computeSubtotalCents = (order: NonEmptyOrder) =>
+   order.items.reduce((sum, item) => sum + item.cents * item.quantity, 0)
++
++export const getLeadItemWarehouse = (order: NonEmptyOrder) => order.items[0].warehouse
++
++export const getFinalCheckoutStep = () => CHECKOUT_STEPS[CHECKOUT_STEPS.length - 1]
+diff --git a/src/session.ts b/src/session.ts
+index 98d9515..581eed1 100644
+--- a/src/session.ts
++++ b/src/session.ts
+@@ -1,4 +1,6 @@
+ const SESSION_TTL_MS = 15 * 60 * 1000
++const CLOCK_SKEW_BUFFER_MS = 30 * 1000
++const currentTimestampMs = Date.now()
+ 
+ export const isSessionFresh = (issuedAtMs: number) =>
+-  Date.now() - issuedAtMs < SESSION_TTL_MS
++  currentTimestampMs - issuedAtMs < SESSION_TTL_MS + CLOCK_SKEW_BUFFER_MS
