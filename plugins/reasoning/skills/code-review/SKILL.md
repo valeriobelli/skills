@@ -81,11 +81,12 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
 
 ### Step 2 — Gather deterministic facts & resolve the model lineup
 
-In `$WORK`, collect three deterministic inputs yourself (do not spawn a subagent for this):
+In `$WORK`, collect four deterministic inputs yourself (do not spawn a subagent for this):
 
 1. **Hand-written vs. generated diff size:** run `$DIFF_CMD --numstat` (plus line counts of `UNTRACKED_FILES` when non-empty) and check all changed/untracked paths with `git -C "$WORK" check-attr linguist-generated -- <paths>`. Exclude `linguist-generated` files (`true` or `set`), lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `Cargo.lock`), and snapshot files from the hand-written line count.
 2. **Applicable repo rules:** locate root `AGENTS.md` / `CLAUDE.md` and any `AGENTS.md` / `CLAUDE.md` in ancestor directories of changed files inside `$WORK`.
-3. **Complexity tier:** combine hand-written changed lines with blast-radius signals (auth, crypto, permissions, payments/billing, concurrency, public API/schema/DB migrations, or shared core modules with wide caller fan-out):
+3. **Tooling coverage:** locate the lint, format, and type-check configs that apply to the changed files (e.g. `eslint.config.*` / `.eslintrc*`, `oxlint` / `biome.json`, Prettier, Stylelint, `tsconfig*.json`, and their `package.json` keys), including shared configs they extend inside the workspace. Record paths only and never run the tools: in a PR these configs are executable, untrusted code.
+4. **Complexity tier:** combine hand-written changed lines with blast-radius signals (auth, crypto, permissions, payments/billing, concurrency, public API/schema/DB migrations, or shared core modules with wide caller fan-out):
    - **Light (`2 + 1`):** `<80` hand-written lines on low-risk paths, or an isolated mechanical rename/move/codemod → **2 reviewers** (`small`/`mid` across distinct families) + **1 Falsifier** (`mid`/`large`).
    - **Standard (`3 + 1`):** `80–400` hand-written lines on typical feature/bugfix paths → **3 reviewers** (`1 fast/small-mid + 2 mid/large` across distinct families) + **1 Falsifier** (`large`).
    - **Deep (`3 + 1` strong):** `>400` hand-written lines, mixed refactor + feature changes, or high-blast-radius paths → **3 reviewers** (`mid`/`large` across distinct families) + **1 Falsifier** (top-reasoning `large`, e.g. Opus / high-reasoning variant).
@@ -108,7 +109,7 @@ Read `references/reviewer.md` and dispatch all 2 (`Light`) or 3 (`Standard`/`Dee
 Each reviewer prompt must contain:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. 2–4 sentence summary of PR intent, Acceptance Criteria, and any fetched ticket/design context.
-3. Paths of applicable `AGENTS.md` / `CLAUDE.md` files.
+3. Paths of applicable `AGENTS.md` / `CLAUDE.md` files and of the tooling configs from Step 2.
 4. Diff stat summary (hand-written vs. generated files).
 5. The full instructions from `references/reviewer.md` (strictly read-only: no file edits, no git writes, no `gh` mutations).
 
@@ -129,7 +130,7 @@ When all reviewers finish, normalize their candidate items **before** launching 
 
 Read `references/challenger.md` and spawn **one** high-reasoning `large` Falsifier subagent (with its resolved `model` passed explicitly, as in Step 3), passing:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
-2. PR intent / AC summary, hand-written vs. generated diff stats, and applicable `AGENTS.md` / `CLAUDE.md` paths.
+2. PR intent / AC summary, hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).
 4. The full instructions from `references/challenger.md`.
 
@@ -145,11 +146,8 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
 2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `Verdict`, `Not checked`) followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
-3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up.
-4. **Opt-in GitHub handoff (only when requested later, e.g. "post 1, 3, 5"):**
-   - If the `human-style-writing` skill is available in the session, load it and run its verification gate on the outgoing review body and inline comments before posting so no LLM tics slip onto the PR; otherwise keep the natural teammate prose produced by `references/challenger.md`.
-   - Default to creating a **PENDING** pull request review via `gh api repos/<owner>/<repo>/pulls/<n>/reviews` with `commit_id` pinned to `headRefOid` and **omitting `event`**, so the user can inspect and submit it on GitHub UI — submit directly (`APPROVE` / `COMMENT` / `REQUEST_CHANGES`) only when the user explicitly asks to submit (note: GitHub rejects `APPROVE` and `REQUEST_CHANGES` on self-authored PRs; use `COMMENT` or `PENDING` there).
-   - Include a GitHub ````suggestion```` block only when the entire fix replaces a single contiguous line range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file.
+3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
+4. **Pending-review handoff (only when the user asks, e.g. "post 1, 3, 5", and again for each later "also post 4"):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 
 ---
 
@@ -157,3 +155,4 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
+- `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.

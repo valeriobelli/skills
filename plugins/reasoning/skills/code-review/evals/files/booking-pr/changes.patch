@@ -1,0 +1,215 @@
+diff --git a/src/BookingPage.tsx b/src/BookingPage.tsx
+index e2f2eec..25bc9f6 100644
+--- a/src/BookingPage.tsx
++++ b/src/BookingPage.tsx
+@@ -1,6 +1,8 @@
+ import { useState } from 'react'
++import { useFlag } from './flags'
+ import { translate } from './i18n'
+ import { useLocale } from './locale'
++import { SlotPicker } from './SlotPicker'
+ 
+ type Props = {
+   initialDate: string
+@@ -10,6 +12,7 @@ type Props = {
+ export const BookingPage = ({ initialDate, serviceId }: Props) => {
+   const locale = useLocale()
+   const [date, setDate] = useState(initialDate)
++  const isSlotPickerEnabled = useFlag('beta-q7-slot-picker')
+ 
+   return (
+     <main data-service-id={serviceId}>
+@@ -20,6 +23,7 @@ export const BookingPage = ({ initialDate, serviceId }: Props) => {
+         type="date"
+         value={date}
+       />
++      {isSlotPickerEnabled && <SlotPicker date={date} serviceId={serviceId} />}
+     </main>
+   )
+ }
+diff --git a/src/SlotPicker.test.tsx b/src/SlotPicker.test.tsx
+new file mode 100644
+index 0000000..098fb08
+--- /dev/null
++++ b/src/SlotPicker.test.tsx
+@@ -0,0 +1,18 @@
++import { render, screen } from '@testing-library/react'
++import { describe, expect, it, vi } from 'vitest'
++import { SlotPicker } from './SlotPicker'
++
++vi.mock('./locale', () => ({ useLocale: () => ({ currency: 'EUR', tag: 'it-IT' }) }))
++vi.mock('./slots', () => ({
++  fetchSlots: vi.fn().mockResolvedValue([{ id: 's1', priceCents: 4500, startsAt: '2026-03-02T09:00:00Z' }]),
++}))
++
++const formatPrice = (cents: number) => `€${(cents / 100).toFixed(2)}`
++
++describe('SlotPicker', () => {
++  it('shows an empty state when no slots are available', async () => {
++    render(<SlotPicker date="2026-03-02" serviceId="svc-1" />)
++
++    expect(await screen.findByRole('button', { name: `09:00 · ${formatPrice(4500)}` })).toBeInTheDocument()
++  })
++})
+diff --git a/src/SlotPicker.tsx b/src/SlotPicker.tsx
+new file mode 100644
+index 0000000..f759946
+--- /dev/null
++++ b/src/SlotPicker.tsx
+@@ -0,0 +1,78 @@
++import { useEffect, useMemo, useState } from 'react'
++import { track } from './analytics'
++import { useFlag } from './flags'
++import { translate } from './i18n'
++import { useLocale } from './locale'
++import { fetchSlots, type Slot } from './slots'
++
++type Props = {
++  date: string
++  serviceId: string
++}
++
++const NOTES_MAX_LENGTH = 280
++
++const formatPrice = (cents: number) => `€${(cents / 100).toFixed(2)}`
++
++export const SlotPicker = ({ date, serviceId }: Props) => {
++  const locale = useLocale()
++  const showPrices = useFlag('beta-q7-slot-picker')
++  const [slotIds, setSlotIds] = useState<Slot[]>([])
++  const [selectedId, setSelectedId] = useState<string>()
++  const [notes, setNotes] = useState('')
++  const isCompact = window.innerWidth < 600
++
++  useEffect(() => {
++    const controller = new AbortController()
++
++    fetchSlots(serviceId, date, controller.signal)
++      .then(setSlotIds)
++      .catch(() => setSlotIds([]))
++
++    return () => controller.abort()
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [serviceId])
++
++  useEffect(() => {
++    if (selectedId) {
++      document.getElementById('booking-notes')?.focus()
++    }
++  }, [selectedId])
++
++  track('slot_list_viewed', { count: slotIds.length, date })
++
++  const notesTooLong = notes.length > NOTES_MAX_LENGTH
++
++  return (
++    <section aria-label={translate(locale.tag, 'booking.slots.label')}>
++      <p style={{ fontSize: isCompact ? 14 : 16, color: '#067647' }}>
++        {translate(locale.tag, 'booking.slots.prefix') + slotIds.length + translate(locale.tag, 'booking.slots.suffix')}
++      </p>
++      {/* The partner contract requires this exact brand red, which is outside our palette (BOOK-142). */}
++      <ul style={{ borderLeft: '4px solid #E4002B' }}>
++        {slotIds.map((slot) => (
++          <li key={slot.id}>
++            <button
++              aria-pressed={slot.id === selectedId}
++              onClick={() => {
++                setSelectedId(slot.id)
++                track('slot_selected', { slotId: slot.id })
++              }}
++              type="button"
++            >
++              {slot.startsAt.slice(11, 16)}
++              {showPrices && ` · ${formatPrice(slot.priceCents)}`}
++            </button>
++          </li>
++        ))}
++      </ul>
++      <textarea
++        aria-label={translate(locale.tag, 'booking.notes')}
++        id="booking-notes"
++        onChange={(event) => setNotes(event.target.value)}
++        value={notes}
++      />
++      {notesTooLong && <p role="alert">{translate(locale.tag, 'booking.notes.tooLong', { max: NOTES_MAX_LENGTH })}</p>}
++    </section>
++  )
++}
+diff --git a/src/api/slotsHandler.ts b/src/api/slotsHandler.ts
+new file mode 100644
+index 0000000..d82ce52
+--- /dev/null
++++ b/src/api/slotsHandler.ts
+@@ -0,0 +1,15 @@
++const VENDOR_AVAILABILITY_URL = 'https://calendar.vendor.example/v2/availability'
++
++export const handleBetaQ7Slots = async (request: Request) => {
++  const params = new URL(request.url).searchParams
++  const query = new URLSearchParams({ date: params.get('date') ?? '', service: params.get('serviceId') ?? '' })
++  const upstream = await fetch(`${VENDOR_AVAILABILITY_URL}?${query}`)
++
++  if (!upstream.ok) {
++    const detail = await upstream.text()
++
++    return Response.json({ error: detail }, { status: 502 })
++  }
++
++  return Response.json(await upstream.json())
++}
+diff --git a/src/i18n.ts b/src/i18n.ts
+index 57bf57f..a3366ba 100644
+--- a/src/i18n.ts
++++ b/src/i18n.ts
+@@ -5,27 +5,52 @@ type Message = string | { one: string; other: string }
+ const messages: Record<Locale['tag'], Record<string, Message>> = {
+   'de-DE': {
+     'booking.date': 'Datum',
++    'booking.notes': 'Notizen für den Anbieter',
++    'booking.notes.tooLong': 'Notizen dürfen höchstens {max} Zeichen haben',
+     'booking.slots.available': { one: '{count} Termin frei', other: '{count} Termine frei' },
++    'booking.slots.label': 'Verfügbare Termine',
++    'booking.slots.prefix': 'Es gibt ',
++    'booking.slots.suffix': ' freie Termine',
+     'booking.title': 'Termin buchen',
+   },
+   'en-GB': {
+     'booking.date': 'Date',
++    'booking.notes': 'Notes for the pro',
++    'booking.notes.tooLong': 'Notes can be at most {max} characters',
+     'booking.slots.available': { one: '{count} slot available', other: '{count} slots available' },
++    'booking.slots.label': 'Available slots',
++    'booking.slots.prefix': 'There are ',
++    'booking.slots.suffix': ' slots available',
+     'booking.title': 'Book a slot',
+   },
+   'es-ES': {
+     'booking.date': 'Fecha',
++    'booking.notes': 'Notas para el profesional',
++    'booking.notes.tooLong': 'Las notas pueden tener como máximo {max} caracteres',
+     'booking.slots.available': { one: '{count} hora disponible', other: '{count} horas disponibles' },
++    'booking.slots.label': 'Horas disponibles',
++    'booking.slots.prefix': 'Hay ',
++    'booking.slots.suffix': ' horas disponibles',
+     'booking.title': 'Reserva una cita',
+   },
+   'fr-FR': {
+     'booking.date': 'Date',
++    'booking.notes': 'Notes pour le professionnel',
++    'booking.notes.tooLong': 'Les notes ne peuvent pas dépasser {max} caractères',
+     'booking.slots.available': { one: '{count} créneau disponible', other: '{count} créneaux disponibles' },
++    'booking.slots.label': 'Créneaux disponibles',
++    'booking.slots.prefix': 'Il y a ',
++    'booking.slots.suffix': ' créneaux disponibles',
+     'booking.title': 'Réserver un créneau',
+   },
+   'it-IT': {
+     'booking.date': 'Data',
++    'booking.notes': 'Note per il professionista',
++    'booking.notes.tooLong': 'Le note possono avere al massimo {max} caratteri',
+     'booking.slots.available': { one: '{count} orario libero', other: '{count} orari liberi' },
++    'booking.slots.label': 'Orari disponibili',
++    'booking.slots.prefix': 'Ci sono ',
++    'booking.slots.suffix': ' orari liberi',
+     'booking.title': 'Prenota un orario',
+   },
+ }
