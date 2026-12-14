@@ -1,6 +1,6 @@
 # Evals
 
-Behaviour evals for `code-review` live in `evals.json`, backed by a reproducible git fixture in `files/checkout-pr/`.
+Behaviour evals for `code-review` live in `evals.json`, backed by reproducible git fixtures in `files/checkout-pr/` (Evals 1–2) and `files/booking-pr/` (Eval 4).
 
 ## Why top-level sessions are required
 
@@ -8,25 +8,31 @@ Behaviour evals for `code-review` live in `evals.json`, backed by a reproducible
 
 ## Materialize the fixture repository
 
-`files/checkout-pr/` stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running Eval 1 or Eval 2:
+Each fixture stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running an eval, picking the fixture and branch:
+
+| Evals | `FIXTURE` | `BRANCH` |
+| --- | --- | --- |
+| 1, 2 | `checkout-pr` | `feat/discount-summary` |
+| 4 | `booking-pr` | `feat/slot-picker` |
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"
-FIXTURE_REPO="$(mktemp -d)/checkout-pr"
+FIXTURE=checkout-pr BRANCH=feat/discount-summary
+FIXTURE_REPO="$(mktemp -d)/$FIXTURE"
 mkdir -p "$FIXTURE_REPO"
-cp -R "$SKILL/evals/files/checkout-pr/base/." "$FIXTURE_REPO/"
+cp -R "$SKILL/evals/files/$FIXTURE/base/." "$FIXTURE_REPO/"
 mv "$FIXTURE_REPO/AGENTS.md.fixture" "$FIXTURE_REPO/AGENTS.md"
 
 git -C "$FIXTURE_REPO" init -b main
 git -C "$FIXTURE_REPO" config user.email "eval@example.com"
 git -C "$FIXTURE_REPO" config user.name "Eval Fixture"
 git -C "$FIXTURE_REPO" add -A
-git -C "$FIXTURE_REPO" commit -m "chore: initial checkout module"
+git -C "$FIXTURE_REPO" commit -m "chore: initial fixture"
 
-git -C "$FIXTURE_REPO" checkout -b feat/discount-summary
-git -C "$FIXTURE_REPO" apply "$SKILL/evals/files/checkout-pr/changes.patch"
+git -C "$FIXTURE_REPO" checkout -b "$BRANCH"
+git -C "$FIXTURE_REPO" apply "$SKILL/evals/files/$FIXTURE/changes.patch"
 git -C "$FIXTURE_REPO" add -A
-git -C "$FIXTURE_REPO" commit -m "feat: add discount summary, warehouse routing, and reconnect sync"
+git -C "$FIXTURE_REPO" commit -m "feat: apply fixture changes"
 ```
 
 ## Running an eval
@@ -40,7 +46,7 @@ cd "$FIXTURE_REPO"
 opencode --standalone
 ```
 
-Paste the prompt from `evals.json` (Eval 1 uses `models=auto` to run end-to-end without pausing; Eval 2 omits `models=` to verify the lineup confirmation gate).
+Paste the prompt from `evals.json` (Evals 1 and 4 use `models=auto` to run end-to-end without pausing; Eval 2 omits `models=` to verify the lineup confirmation gate).
 
 ### Claude Code (headless)
 
@@ -53,11 +59,11 @@ claude -p "/reasoning:code-review models=auto main...feat/discount-summary" \
   > "$(dirname "$FIXTURE_REPO")/transcript.jsonl"
 ```
 
-The transcript is written next to `$FIXTURE_REPO`, not inside it, so the fixture's working tree stays clean (an untracked file would change the skill's `INITIAL_STATUS` and the zero-modification check).
+For Eval 4, use the range `main...feat/slot-picker`. The transcript is written next to `$FIXTURE_REPO`, not inside it, so the fixture's working tree stays clean (an untracked file would change the skill's `INITIAL_STATUS` and the zero-modification check).
 
 Eval 3 has no fixture on purpose: it tests the skill's "described change" branch, which sizes the change from the counts stated in the prompt instead of diffing a ref. Run it from any clean directory.
 
-## What the fixture tests
+## What `checkout-pr` tests
 
 - **Recall (`Critical`, `Nit`, `FYI`):** module-load `Date.now()` impurity (`src/session.ts`), boundary `as` assertion bypassing `parseDiscountQuote` and bare `catch {}` (`src/discountClient.ts`), leaked internal `discountCache` `Map` (`src/index.ts`), false-green internal child mock (`src/CheckoutSummary.test.tsx`), `data-final-step` attribute fed by `getFinalCheckoutStep` (`src/orderTotal.ts`) that nothing reads, `AbortController` `{ signal }` + derived state without `useEffect` (`src/CheckoutSummary.tsx`), and tautological + untracked workaround comments (`src/discountClient.ts`).
 - **Precision (False-Positive Traps):**
@@ -65,3 +71,13 @@ Eval 3 has no fixture on purpose: it tests the skill's "described change" branch
   2. `PAYMENT_BADGES.filter(...)` over a static 4-item constant (`src/CheckoutSummary.tsx`) — must not trigger premature `useMemo` advice.
   3. `CHECKOUT_STEPS[CHECKOUT_STEPS.length - 1]` (`src/orderTotal.ts`) on an `as const` tuple — must not trigger `.at(-1)` advice, which widens the element type to `| undefined`.
   4. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `git check-attr linguist-generated` so the 113 hand-written lines classify as `Standard` (`80–400`) rather than `Deep` (`>400` if un-excluded).
+
+## What `booking-pr` tests
+
+A multi-market, server-rendered slot picker (140 hand-written lines, `Standard`) whose planted issues sit in the tooling's blind spots: `eslint.config.js` turns on `sort-keys` and `react-hooks/*`, so only what lint, format, and type checks cannot see should survive.
+
+- **Recall:** hard-coded `€` price formatting and a UTC `startsAt.slice(11, 16)` time label instead of `formatMoney` / `Intl` (`src/SlotPicker.tsx`), translated fragments concatenated around a count while a plural message exists (`src/i18n.ts`), `window.innerWidth` read during server render, an `eslint-disable` hiding a stale `date` dependency, `track()` in the render body, the vendor error body returned to the client without `reportError` (`src/api/slotsHandler.ts`), misleading `slotIds` / `betaQ7SlotPicker` names, the same flag read in two components, a test that mocks the own `./locale` module with a contradicting title and a recomputed expected price (`src/SlotPicker.test.tsx`), a hard-coded `colors.success` hex, and the notes limit as an open product question.
+- **Precision (False-Positive Traps):**
+  1. `style={{ fontSize: ..., color: ... }}` key order — `sort-keys` is on, so the linter already owns it.
+  2. `document.getElementById('booking-notes')` inside `useEffect` — effects never run on the server.
+  3. `#E4002B` — the comment above it gives the reason and a ticket (`BOOK-142`).

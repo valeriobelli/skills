@@ -1,0 +1,5 @@
+# Repository Guidelines
+
+- The booking widget serves Italy, Spain, France, Germany, and the UK. Read locale and currency from `useLocale()` (`src/locale.tsx`) and format money with `formatMoney` (`src/money.ts`).
+- `BookingPage` and everything it renders is rendered on the server first, then hydrated in the browser.
+- Report unexpected errors with `reportError` (`src/errors.ts`).

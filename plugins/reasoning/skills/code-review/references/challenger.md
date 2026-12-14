@@ -22,7 +22,8 @@ For each candidate `[#id]`:
    - **KILL the candidate** if official docs contradict it or target runtimes do not support it cleanly. Never pass along unverified LLM-memory folklore; if network lookup is unavailable in the current environment, state that explicitly.
 3. **Enforce the `Nit` quality gate.**
    - **KEEP a `Nit`** only when the proposed alternative measurably deletes lines/concepts, replaces clunky mechanics with a clearer standard/workspace idiom, sharpens static types, or improves failure diagnostics.
-   - **KILL a `Nit`** if it proposes unmeasured micro-optimization (e.g., wrapping a tiny array `.filter`/`.map` or cheap primitive expression in `useMemo`/`useCallback` without a real referential or hot-path need), adds single-use indirection, or enforces pure formatting/style taste already owned by the project's formatter/linter.
+   - **KILL a `Nit`** if it proposes unmeasured micro-optimization (e.g., wrapping a tiny array `.filter`/`.map` or cheap primitive expression in `useMemo`/`useCallback` without a real referential or hot-path need), adds single-use indirection, renames a symbol whose current name does not mislead, or enforces formatting/style taste.
+   - **KILL any candidate a configured tool already enforces.** Read (never run) the lint, format, and type-check configs you were given: a rule that is on catches the issue before review. When a mechanically checkable convention has no rule turned on, keep it at most once, as an `FYI` that names the rule that would automate it.
 4. **Spot check PR-level gaps.**
    - While reading the touched files and PR diff stats, verify PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Add a finding only if backed by direct evidence.
 
@@ -32,9 +33,9 @@ For each candidate `[#id]`:
 
 Assign every surviving finding to one of three categories:
 
-- **`Critical`** — *Must be fixed before merge.* Functional bugs, broken edge/error/loading states, module-load impurity bugs, security/privacy/data-loss risks, boundary `as` casts / type holes masking runtime failures, leaked mutable internals violating encapsulation, false-green tests that hide regressions, or direct spec/AC/repo-rule violations.
+- **`Critical`** — *Must be fixed before merge.* Functional bugs, broken edge/error/loading states, breakage in one of the markets, locales, or targets the code serves, module-load impurity bugs, security/privacy/data-loss risks, boundary `as` casts / type holes masking runtime failures, leaked mutable internals violating encapsulation, false-green tests that hide regressions, or direct spec/AC/repo-rule violations.
 - **`Nit`** — *Minor, optional improvement.* The current code works, but a simpler, cleaner, or more idiomatic implementation exists (e.g., `items.at(-1)` on dynamic arrays, `AbortController` `{ signal }`, removing redundant `useEffect`/state ceremony or inferred type boilerplate, deleting tautological comments).
-- **`FYI`** — *Informational context or reminder for the future.* Non-blocking architectural notes, untracked workaround reminders (asking whether a board ticket exists), PR-sizing/splitting guidance for next time, or cross-app follow-up pointers.
+- **`FYI`** — *Informational context or reminder for the future.* Non-blocking architectural notes, untracked workaround reminders (asking whether a board ticket exists), open product/QA questions where the spec leaves a behavior undecided, PR-sizing/splitting guidance for next time, or cross-app follow-up pointers.
 
 Order findings by leverage within each group. Zero findings is a valid outcome when every candidate is falsified and the diff is sound.
 

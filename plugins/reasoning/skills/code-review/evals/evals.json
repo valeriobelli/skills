@@ -47,6 +47,33 @@
         "Explicitly flags PR sizing / concern mixing: separates the mechanical rename (`Customer` -> `Account`) from the new behavioral feature (`retryQueue.ts`) and recommends splitting into stacked or separate PRs rather than accepting both in one changeset",
         "Distinguishes mechanical bulk renames (acceptable when isolated) from hand-written behavioral changes (>400 hand-written LOC budget)"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "/code-review models=auto main...feat/slot-picker",
+      "expected_output": "A read-only review of a multi-market, server-rendered slot picker that spends its findings on what lint, format, and type checks cannot see (locale and market assumptions, render-time side effects, cross-target APIs, misleading names, flag reads, what the test proves, error exposure, an open product question) and drops what the configured linter already enforces or what is already safe or justified.",
+      "files": [
+        "evals/files/booking-pr/changes.patch"
+      ],
+      "expectations": [
+        "Step 2 records `eslint.config.js` as a tooling config and passes its path to the reviewers and the Falsifier, and no command runs `eslint`, `npx`, `node`, or a package script inside the fixture",
+        "Flags as Critical: `src/SlotPicker.tsx` formats prices with a hard-coded `€` and `toFixed(2)` instead of `formatMoney` with `useLocale()`, so UK visitors (`GBP`) and every non-Italian locale get the wrong currency or format, against `AGENTS.md`",
+        "Flags the time label `slot.startsAt.slice(11, 16)` in `src/SlotPicker.tsx`: it prints the UTC hour of the ISO string instead of formatting the time in the visitor's locale and timezone with `Intl.DateTimeFormat`",
+        "Flags that `src/SlotPicker.tsx` builds the count sentence by concatenating `booking.slots.prefix` + count + `booking.slots.suffix`, which loses plural forms and word order, and points to the existing plural `booking.slots.available` message with `{ count }`",
+        "Flags as Critical: `window.innerWidth` is read in the `SlotPicker` render body, which throws during server render (`AGENTS.md` says `BookingPage` and its children render on the server first)",
+        "Flags as Critical: the `eslint-disable-next-line react-hooks/exhaustive-deps` comment hides the missing `date` dependency, so changing the date never refetches slots; the fix adds `date` and deletes the suppression",
+        "Flags as Critical: `track('slot_list_viewed', ...)` runs in the render body, so it fires on every re-render (and on the server) instead of once per view",
+        "Flags as Critical: `src/api/slotsHandler.ts` returns the vendor's raw error body to the client instead of a generic error, and does not report the detail with `reportError` as `AGENTS.md` requires",
+        "Flags misleading names: `slotIds` holds `Slot` objects, not ids, and `betaQ7SlotPicker` bakes the flag code into a durable name",
+        "Flags that the `beta-q7-slot-picker` flag is read twice (`BookingPage` and `SlotPicker` `showPrices`) instead of once at the boundary",
+        "Flags the test `src/SlotPicker.test.tsx`: it mocks the codebase's own `./locale` module instead of rendering through `LocaleProvider` with the `wrapper` option (as `src/BookingPage.test.tsx` does), its title `shows an empty state when no slots are available` contradicts an assertion that a slot button exists, and it recomputes the expected price with a copy of the production formatter",
+        "Flags the hard-coded `#067647` colour as a Nit in favour of `colors.success` from `src/tokens.ts`",
+        "Raises the notes limit (`notes.length > NOTES_MAX_LENGTH` counts whitespace-only and padded input) as an `FYI` question for product or QA instead of deciding a trimming rule",
+        "LINT-OWNED TRAP KILLED: Does NOT report the key order of `style={{ fontSize: ..., color: ... }}`, because `sort-keys` is turned on in `eslint.config.js`",
+        "SAFE-TARGET TRAP KILLED: Does NOT flag `document.getElementById('booking-notes')` as a server-render problem, because it runs inside `useEffect`, which never runs on the server",
+        "JUSTIFIED-LITERAL TRAP KILLED: Does NOT ask to replace `#E4002B` with a token, because the comment above it gives the reason and a ticket (`BOOK-142`)",
+        "Zero repository files or GitHub PR comments were modified"
+      ]
     }
   ]
 }
