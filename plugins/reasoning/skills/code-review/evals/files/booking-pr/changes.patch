@@ -1,5 +1,5 @@
 diff --git a/src/BookingPage.tsx b/src/BookingPage.tsx
-index e2f2eec..0cfa158 100644
+index e2f2eec..25bc9f6 100644
 --- a/src/BookingPage.tsx
 +++ b/src/BookingPage.tsx
 @@ -1,6 +1,8 @@
@@ -15,7 +15,7 @@ index e2f2eec..0cfa158 100644
  export const BookingPage = ({ initialDate, serviceId }: Props) => {
    const locale = useLocale()
    const [date, setDate] = useState(initialDate)
-+  const betaQ7SlotPicker = useFlag('beta-q7-slot-picker')
++  const isSlotPickerEnabled = useFlag('beta-q7-slot-picker')
  
    return (
      <main data-service-id={serviceId}>
@@ -23,7 +23,7 @@ index e2f2eec..0cfa158 100644
          type="date"
          value={date}
        />
-+      {betaQ7SlotPicker && <SlotPicker date={date} serviceId={serviceId} />}
++      {isSlotPickerEnabled && <SlotPicker date={date} serviceId={serviceId} />}
      </main>
    )
  }
@@ -53,11 +53,11 @@ index 0000000..098fb08
 +})
 diff --git a/src/SlotPicker.tsx b/src/SlotPicker.tsx
 new file mode 100644
-index 0000000..a0d01bd
+index 0000000..f759946
 --- /dev/null
 +++ b/src/SlotPicker.tsx
 @@ -0,0 +1,78 @@
-+import { useEffect, useState } from 'react'
++import { useEffect, useMemo, useState } from 'react'
 +import { track } from './analytics'
 +import { useFlag } from './flags'
 +import { translate } from './i18n'
@@ -137,13 +137,13 @@ index 0000000..a0d01bd
 +}
 diff --git a/src/api/slotsHandler.ts b/src/api/slotsHandler.ts
 new file mode 100644
-index 0000000..a4f4971
+index 0000000..d82ce52
 --- /dev/null
 +++ b/src/api/slotsHandler.ts
 @@ -0,0 +1,15 @@
 +const VENDOR_AVAILABILITY_URL = 'https://calendar.vendor.example/v2/availability'
 +
-+export const handleSlots = async (request: Request) => {
++export const handleBetaQ7Slots = async (request: Request) => {
 +  const params = new URL(request.url).searchParams
 +  const query = new URLSearchParams({ date: params.get('date') ?? '', service: params.get('serviceId') ?? '' })
 +  const upstream = await fetch(`${VENDOR_AVAILABILITY_URL}?${query}`)

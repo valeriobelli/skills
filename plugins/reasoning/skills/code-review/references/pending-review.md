@@ -2,11 +2,11 @@
 
 Add the findings the user picked (e.g. "post 1, 3, 5") to **their pending review** on the GitHub PR. A pending review is visible only to its author in the PR's **Files changed** tab, so the user can edit, delete, or add comments there and then choose Comment / Approve / Request changes themselves. Every later request ("also post 4") lands in the same pending review.
 
-Substitute literal values for `<owner>`, `<repo>`, `<n>`, and `<REVIEWED_SHA>` (the `headRefOid` from Step 1) in every command. Write request bodies to files in a fresh `mktemp -d` directory outside the repository and remove it at the end.
+Substitute literal values for `<owner>`, `<repo>`, `<n>`, `<ORIG_DIR>`, `<BASE_SHA>`, and `<REVIEWED_SHA>` (the `headRefOid` from Step 1) in every command. Write comment bodies to files in a fresh `mktemp -d` directory outside the repository and remove it at the end. In zsh, `path` is tied to `PATH`, so never use it as a shell variable name.
 
 ## 1. Prepare the comment text
 
-- If the `human-style-writing` skill is available, load it and run its verification gate on every outgoing comment and on the review body; otherwise keep the teammate prose from `references/challenger.md`.
+- If the `human-style-writing` skill is available, load it and run its verification gate on every outgoing comment; otherwise keep the teammate prose from `references/challenger.md`.
 - Drop the chat-only parts (the finding number and the `path:line` heading) and keep the severity label and prose.
 - Keep a ````suggestion```` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file; otherwise use a language-tagged block.
 
@@ -15,14 +15,15 @@ Substitute literal values for `<owner>`, `<repo>`, `<n>`, and `<REVIEWED_SHA>` (
 ```bash
 gh pr view <n> -R <owner>/<repo> --json url,headRefOid,author
 gh api user --jq .login
-gh pr diff <n> -R <owner>/<repo>
+git -C "<ORIG_DIR>" diff "<BASE_SHA>...<REVIEWED_SHA>"
 ```
 
-- If `headRefOid` differs from `<REVIEWED_SHA>`, tell the user the PR moved since the review and ask whether to post anyway (GitHub marks comments on changed lines as outdated) or re-review first.
-- A finding becomes an **inline comment** only when its lines sit inside one hunk of that file on the new side: within `[c, c+d-1]` of a `@@ -a,b +c,d @@` header. Use `line` for the last line and `start_line` for the first line of a range.
-- Every other finding goes into the **review body** as a bullet that starts with its `path:Lx` reference, because GitHub rejects inline comments on lines outside the diff.
+- If `headRefOid` differs from `<REVIEWED_SHA>`, tell the user the PR moved since the review and ask whether to post anyway (GitHub marks comments on changed lines as outdated) or re-review first. Either way, anchor against the reviewed diff above, because the findings' line numbers belong to `<REVIEWED_SHA>`.
+- A finding becomes a **line thread** only when its lines sit inside one hunk of that file on the new side: within `[c, c+d-1]` of a `@@ -a,b +c,d @@` header. Use `line` for the last line and `startLine` for the first line of a range.
+- A finding in a file the diff changes, but outside its hunks, becomes a **file thread**, because GitHub rejects line comments outside the diff.
+- A finding in a file the diff does not touch can't be anchored, so it stays in chat (section 5). Never put findings in the body of a pending review: GitHub's review UI doesn't show a body set through the API and overwrites it when the user submits ([community #188646](https://github.com/orgs/community/discussions/188646)).
 
-## 3. Find the user's pending review
+## 3. Find or create the user's pending review
 
 GitHub allows one pending review per user per PR; creating a second one fails with `422 User can only have one pending review per pull request`. Look for it first:
 
@@ -31,52 +32,36 @@ gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
   --jq '.[] | select(.state == "PENDING" and .user.login == "<login>") | {id, node_id, commit_id, body}'
 ```
 
-### No pending review: create one
+- **None exists:** create an empty one pinned to the reviewed commit. Omitting `event` keeps it pending:
+  ```bash
+  gh api --method POST "repos/<owner>/<repo>/pulls/<n>/reviews" -f commit_id=<REVIEWED_SHA> --jq '{id, node_id}'
+  ```
+- **One exists:** it may hold comments the user wrote, so add to it and leave them untouched. If its `commit_id` differs from `<REVIEWED_SHA>`, tell the user and ask before posting: the thread mutation takes no commit, and GitHub doesn't document which commit new threads anchor to. Skip findings already posted (same `path` and `body`):
+  ```bash
+  gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews/<id>/comments" --jq '.[] | {path, line, body}'
+  ```
 
-Build the payload with `jq` (so quoting and newlines survive) and **omit `event`**, which keeps the review pending:
+## 4. Add each finding as a thread
 
-```json
-{
-  "commit_id": "<REVIEWED_SHA>",
-  "body": "<out-of-diff bullets, or omit the key when there are none>",
-  "comments": [
-    { "path": "src/a.ts", "line": 18, "side": "RIGHT", "body": "..." },
-    { "path": "src/b.ts", "start_line": 4, "start_side": "RIGHT", "line": 7, "side": "RIGHT", "body": "..." }
-  ]
-}
-```
+Run one mutation per finding with the review's `node_id`. `thread` can come back `null` with no error while `gh api` still exits 0 ([community #182548](https://github.com/orgs/community/discussions/182548)), so read the id back and count a finding as posted only when it is non-empty:
 
 ```bash
-gh api --method POST "repos/<owner>/<repo>/pulls/<n>/reviews" --input "$TMP/review.json"
+gh api graphql \
+  -f query='mutation($review: ID!, $path: String!, $line: Int!, $body: String!) {
+    addPullRequestReviewThread(input: {pullRequestReviewId: $review, path: $path, line: $line, side: RIGHT, body: $body}) { thread { id } }
+  }' \
+  -f review=<node_id> -f path=<path> -F line=<line> -F body=@"$TMP/comment-1.md" \
+  --jq '.data.addPullRequestReviewThread.thread.id // empty'
 ```
 
-### A pending review exists: add to it
+- **Range:** also declare `$start: Int!` in the mutation, add `startLine: $start, startSide: RIGHT` to the input, and pass `-F start=<first line>`.
+- **File thread:** drop `$line`, `line`, and `side`, and add `subjectType: FILE` to the input.
 
-The review may already hold comments the user wrote. Add to it, and leave everything already in it untouched.
+## 5. Report back
 
-1. Skip findings already posted (same `path` and `body`):
-   ```bash
-   gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews/<id>/comments" --jq '.[] | {path, line, body}'
-   ```
-2. If the review's `commit_id` differs from `<REVIEWED_SHA>`, say so before posting: new threads anchor to the review's commit, so line numbers can drift.
-3. Add each inline finding as a thread (add `startLine: $start, startSide: RIGHT` and `-F start=<first line>` for a range):
-   ```bash
-   gh api graphql \
-     -f query='mutation($review: ID!, $path: String!, $line: Int!, $body: String!) {
-       addPullRequestReviewThread(input: {pullRequestReviewId: $review, path: $path, line: $line, side: RIGHT, body: $body}) { thread { id } }
-     }' \
-     -f review=<node_id> -f path=<path> -F line=<line> -F body=@"$TMP/comment-1.md"
-   ```
-4. Append out-of-diff findings to the existing body, keeping what is there (the endpoint replaces the whole body):
-   ```bash
-   gh api --method PUT "repos/<owner>/<repo>/pulls/<n>/reviews/<id>" -F body=@"$TMP/body.md"
-   ```
+Tell the user how many findings went in as line threads and as file threads, name any whose thread id came back empty, and link `<url>/files`, where GitHub shows the pending review. Remind them it stays visible only to them until they submit it. Print each finding in a file outside the diff with its `path:Lx` reference, so they can paste it into the "Finish your review" box.
 
-## 4. Report back
-
-Tell the user how many findings went inline and how many into the review body, and link `<url>/files`, where GitHub shows the pending review. Remind them it stays visible only to them until they submit it.
-
-Submit only when the user explicitly asks, with the event they name:
+Submit only when the user explicitly asks, with the event they name. Pass `body` only when the pending review's `body` is empty; it can carry the findings in files outside the diff:
 
 ```bash
 gh api --method POST "repos/<owner>/<repo>/pulls/<n>/reviews/<id>/events" -f event=<COMMENT|APPROVE|REQUEST_CHANGES> [-F body=@"$TMP/body.md"]
