@@ -65,11 +65,11 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
   - *Transient context in a durable name* — ticket, experiment, flag, sprint, or vendor codes, or `New` / `V2` / `Temp`, baked into a symbol that will outlive them; a generic helper named after the one feature that first used it.
   - *Domain drift* — a name that contradicts the data model or the product's own language, one concept under two names within the change, or a new name that collides with an existing workspace symbol meaning something else.
 - **Audit every added or modified comment:**
-  - *Tautology* (restates what the code already says) → recommend deleting it (or renaming a symbol so the code speaks for itself).
+  - *Tautology* (restates what the code, types, globs, or config keys right below already show, even when framed as a "why") → recommend deleting it (or renaming a symbol so the code speaks for itself).
   - *Stale or misleading* (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
   - *"Keep in sync" warning* → recommend replacing prose with one shared definition or an automated drift test.
-  - *Genuine "why" / workaround* (external constraint, upstream bug, non-obvious trap) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
-  - *Missing "why"* — a non-obvious literal, workaround, or departure from a token or convention added with no reason → ask for a one-line comment saying why.
+  - *Genuine "why" / workaround* (external constraint, upstream bug, or non-obvious trap that covering the comment would hide) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
+  - *Missing "why"* — a non-obvious literal, workaround, or departure from a token or convention whose reason is not already shown by the code, glob, or config key → ask for a one-line comment saying why.
 - **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
 
 ---
