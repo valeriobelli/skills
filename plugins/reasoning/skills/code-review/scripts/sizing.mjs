@@ -248,10 +248,11 @@ function parseJsonc(text) {
 	try {
 		return JSON.parse(text);
 	} catch {
-		const noComments = text.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (match) =>
-			match.startsWith('"') ? match : "",
+		const noComments = text.replaceAll(
+			/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+			(match) => (match.startsWith('"') ? match : ""),
 		);
-		const cleaned = noComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (match) =>
+		const cleaned = noComments.replaceAll(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (match) =>
 			match.startsWith('"') ? match : "",
 		);
 		try {
@@ -377,7 +378,7 @@ function parseUnifiedHunks(diffText) {
 				oldHeaderPath = stripSidePrefix(unquoteGitPath(line.slice(4)), "a/");
 			} else if (line.startsWith("+++ ")) {
 				newHeaderPath = stripSidePrefix(unquoteGitPath(line.slice(4)), "b/");
-				currentFile = newHeaderPath !== "/dev/null" ? newHeaderPath : oldHeaderPath;
+				currentFile = newHeaderPath === "/dev/null" ? oldHeaderPath : newHeaderPath;
 			}
 		}
 		if (line.startsWith("@@ ")) {
@@ -613,11 +614,12 @@ function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, use
 			for (const dep of [...names].toSorted()) {
 				if (b[dep] === a[dep]) continue;
 				if (dep in b && dep in a && isCompatiblePatchFloorBump(b[dep], a[dep])) continue;
-				const change = !(dep in b)
-					? `added ${dep}@${a[dep]}`
-					: !(dep in a)
-						? `removed ${dep}`
-						: `${dep} (${b[dep]} -> ${a[dep]})`;
+				const change =
+					dep in b
+						? dep in a
+							? `${dep} (${b[dep]} -> ${a[dep]})`
+							: `removed ${dep}`
+						: `added ${dep}@${a[dep]}`;
 				signals.push({ kind: "runtime_deps", detail: `${entry.path}: ${sec} ${change}` });
 			}
 		}
@@ -652,7 +654,7 @@ function extractLineExports(line, into) {
 
 function countBraces(line) {
 	// One alternation so a `//` inside a string literal is consumed as part of the string.
-	const stripped = line.replace(
+	const stripped = line.replaceAll(
 		/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/.*$/g,
 		"",
 	);
@@ -733,24 +735,22 @@ function main() {
 
 	let baseCommit;
 	let headCommit = null;
-	if (range !== undefined) {
-		if (range.includes("...")) {
-			const idx = range.indexOf("...");
-			const left = range.slice(0, idx) || "HEAD";
-			const right = range.slice(idx + 3) || "HEAD";
-			headCommit = git(work, ["rev-parse", "--verify", `${right}^{commit}`]).trim();
-			baseCommit = git(work, ["merge-base", left, headCommit]).trim();
-		} else if (range.includes("..")) {
-			const idx = range.indexOf("..");
-			const left = range.slice(0, idx) || "HEAD";
-			const right = range.slice(idx + 2) || "HEAD";
-			baseCommit = git(work, ["rev-parse", "--verify", `${left}^{commit}`]).trim();
-			headCommit = git(work, ["rev-parse", "--verify", `${right}^{commit}`]).trim();
-		} else {
-			baseCommit = git(work, ["rev-parse", "--verify", `${range}^{commit}`]).trim();
-		}
-	} else {
+	if (range === undefined) {
 		baseCommit = git(work, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+	} else if (range.includes("...")) {
+		const idx = range.indexOf("...");
+		const left = range.slice(0, idx) || "HEAD";
+		const right = range.slice(idx + 3) || "HEAD";
+		headCommit = git(work, ["rev-parse", "--verify", `${right}^{commit}`]).trim();
+		baseCommit = git(work, ["merge-base", left, headCommit]).trim();
+	} else if (range.includes("..")) {
+		const idx = range.indexOf("..");
+		const left = range.slice(0, idx) || "HEAD";
+		const right = range.slice(idx + 2) || "HEAD";
+		baseCommit = git(work, ["rev-parse", "--verify", `${left}^{commit}`]).trim();
+		headCommit = git(work, ["rev-parse", "--verify", `${right}^{commit}`]).trim();
+	} else {
+		baseCommit = git(work, ["rev-parse", "--verify", `${range}^{commit}`]).trim();
 	}
 
 	// Committed ranges read git objects only, so working-tree edits and symlinks never leak in.

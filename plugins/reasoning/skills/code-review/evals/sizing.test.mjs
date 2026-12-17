@@ -14,9 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 
-const evalsDir = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_REPO_FILES = { "README.md": "# Repo\n" };
+const evalsDir = import.meta.dirname;
 const script = join(evalsDir, "..", "scripts", "sizing.mjs");
 const fixturesDir = join(evalsDir, "files");
 
@@ -72,7 +72,7 @@ function writeFiles(repo, files) {
 	}
 }
 
-function initRepo(initialFiles = { "README.md": "# Repo\n" }) {
+function initRepo(initialFiles = DEFAULT_REPO_FILES) {
 	const repo = makeTempDir();
 	git(repo, ["init", "-b", "main"]);
 	git(repo, ["config", "user.email", "test@example.com"]);

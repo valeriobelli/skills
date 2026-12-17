@@ -13,11 +13,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 
-const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "routing.mjs");
+const script = join(import.meta.dirname, "..", "scripts", "routing.mjs");
 
 const roots = [];
 after(() => {
@@ -274,7 +273,7 @@ test("a routing file with a malformed restriction, reference or key is invalid",
 		{ tiers: { small: "claude-agent/haiku" } },
 		{ tiers: { small: ["haiku"] } },
 		{ tiers: { smal: ["claude-agent/haiku"] } },
-		{ tiers: { small: ["claude-agent/hai\u001bku"] } },
+		{ tiers: { small: ["claude-agent/hai\u001Bku"] } },
 		{ tiers: { small: [42] } },
 	];
 	for (const content of malformed) {
@@ -472,7 +471,7 @@ test("record rejects bad arguments and writes nothing", () => {
 		[["--count", "abc"], /--count must be a whole number/],
 		[["--model", "haiku"], /--model must be/],
 		[["--model", ""], /--model must be/],
-		[["--model", "claude-agent/hai\u001bku"], /--model must be/],
+		[["--model", "claude-agent/hai\u001Bku"], /--model must be/],
 		[["--model", `claude-agent/${"x".repeat(300)}`], /--model must be/],
 		[["--tool", "claude-code"], /--model must be/],
 	];

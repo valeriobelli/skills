@@ -31,9 +31,9 @@ const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T.*Z$/;
 // "provider/model" with an optional "#variant"; the provider ends at the first "/".
 // No whitespace or control characters anywhere.
 const REFERENCE = /^[^/#\s\p{Cc}]+\/[^#\s\p{Cc}]+(#[^\s\p{Cc}]+)?$/u;
-const ROUTES_KEYS = ["version", "tiers", "sameProviderOnly"];
+const ROUTES_KEYS = new Set(["version", "tiers", "sameProviderOnly"]);
 // "large" is never a target; it only tells the agent which session models are large.
-const ROUTES_TIERS = ["small", "mid", "large"];
+const ROUTES_TIERS = new Set(["small", "mid", "large"]);
 const NAME_MAX = 40;
 
 const env = process.env;
@@ -105,12 +105,12 @@ function short(name) {
 // path) sends code to a provider the user excluded.
 function routesProblem(routes) {
 	if (!isPlainObject(routes)) return "the file must hold a JSON object";
-	const unknown = Object.keys(routes).find((key) => !ROUTES_KEYS.includes(key));
+	const unknown = Object.keys(routes).find((key) => !ROUTES_KEYS.has(key));
 	if (unknown !== undefined) return `unknown key "${short(unknown)}"`;
 	if (routes.version !== undefined && routes.version !== 1) return '"version" must be 1';
 	if (!isPlainObject(routes.tiers)) return '"tiers" must be an object';
 	for (const [tier, references] of Object.entries(routes.tiers)) {
-		if (!ROUTES_TIERS.includes(tier)) return `unknown tier "${short(tier)}"`;
+		if (!ROUTES_TIERS.has(tier)) return `unknown tier "${short(tier)}"`;
 		const valid =
 			Array.isArray(references) &&
 			references.every((reference) => typeof reference === "string" && REFERENCE.test(reference));
@@ -190,7 +190,7 @@ function readLedger() {
 				return [];
 			}
 		})
-		.filter(isPlainObject);
+		.filter((entry) => isPlainObject(entry));
 }
 
 // The ledger holds project paths, so it is readable by its owner only.
@@ -318,7 +318,7 @@ function record(args) {
 		}
 	}
 	// Cut by code point, so that a character outside the basic plane is never split.
-	const charter = [...values.charter.replace(/\s+/g, " ").trim()]
+	const charter = [...values.charter.replaceAll(/\s+/g, " ").trim()]
 		.slice(0, CHARTER_MAX)
 		.join("")
 		.trimEnd();
