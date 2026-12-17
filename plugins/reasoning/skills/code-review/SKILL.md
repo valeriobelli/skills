@@ -82,9 +82,11 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
 ### Step 2 — Gather deterministic facts & resolve the model lineup
 
 1. **Run `scripts/sizing.mjs` from `$ORIG_DIR`:** use the full path to `scripts/sizing.mjs` in this skill's base directory (`${CLAUDE_SKILL_DIR}/scripts/sizing.mjs` in Claude Code, or the base directory reported when loading this skill). Pass `--work "$WORK"` plus `--range "$BASE_SHA...$HEAD_SHA"` for a PR, branch, or commit range, or omit `--range` for an uncommitted diff:
+
    ```bash
    node <skill-dir>/scripts/sizing.mjs --work "$WORK" [--range "$BASE_SHA...$HEAD_SHA"]
    ```
+
    `sizing.mjs` keeps raw `git diff` tokens out of the main thread's context window and never executes repository configs or tools (which in a PR are untrusted code): it disables hooks, `fsmonitor`, external diff drivers and textconv, and pins diff prefixes and colour so user git config cannot change what it parses. It returns `band` (`"light" | "grey" | "deep"`), `reasons`, `counts` (`prodLoc`, `testLoc`, `docsConfigLoc`, `handWrittenLoc`, `generatedExcludedLoc`), `mechanicalRatio`, `riskSignals`, `agentRuleFiles`, `toolingConfigs`, and `skippedExtends` (config `extends` it could not follow, such as package names; list them under `Not checked`). Executable lint/format configs and agent prompt files (`SKILL.md`, `AGENTS.md`, `CLAUDE.md`, markdown under `skills/<name>/`) count as prod. `deep` fires on `prodLoc > 400`, on `handWrittenLoc > 600` with any prod change, or on a `sensitive_path`, `runtime_deps`, or `high_caller_fanout` signal.
    - **Fallback without `node`, or when `sizing.mjs` exits non-zero:** run `$DIFF_CMD --no-ext-diff --no-textconv --numstat` (plus `UNTRACKED_FILES` line counts) and `git -C "$WORK" check-attr linguist-generated`, locate scoped `AGENTS.md` / `CLAUDE.md` and lint/format/`tsconfig` paths manually without running them, and apply `<60` (`light`), `60–400` (`grey`), and `>400` (`deep`) `prodLoc` thresholds. Also promote to `deep` when a changed path (either side of a rename) sits under `auth`, `crypto`, `permissions`, `payments`, `billing`, or `migrations` or is a `.sql` file, when `package.json` runtime dependencies change, or when hand-written lines exceed 600 with any prod change.
 
@@ -99,17 +101,17 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    - **Other harnesses:** omit `model` if subagent model selection is unsupported, and note it once.
 
 3. **Assign the complexity tier & run conditional grey-zone triage:**
-   - `band === "light"` → **`Light`** *(only reachable via `sizing.mjs`, never via subagent downgrade)*.
+   - `band === "light"` → **`Light`** _(only reachable via `sizing.mjs`, never via subagent downgrade)_.
    - `band === "deep"` → **`Deep`**.
    - `band === "grey"` → floor is **`Standard`** (never downgraded to `Light`):
      - If the user named explicit reviewer models (`models=<list>` or in prose, but not `models=auto`), skip triage.
      - If Step 1's fetched PR/ticket Acceptance Criteria already establish complex multi-state or cross-cutting requirements, promote directly to **`Deep`**.
-     - Otherwise, if a `small` model strictly cheaper than the session model was resolved under the provider rules above (never `inherit`, never when inline-only), read `references/triage.md` and spawn **one** read-only `small` triage subagent *before* the confirmation gate, passing `$WORK`, `$DIFF_CMD`, `UNTRACKED_FILES`, the 2–4 sentence PR/AC summary, and `references/triage.md` (do **not** call `routing.mjs record` for this internal step). Promote **`Standard → Deep`** iff the triage subagent returns at least one `YES` backed by a concrete `file:line` quote from the diff; otherwise keep **`Standard`**. If no cheaper `small` model is resolvable, skip triage and stay on **`Standard`**.
+     - Otherwise, if a `small` model strictly cheaper than the session model was resolved under the provider rules above (never `inherit`, never when inline-only), read `references/triage.md` and spawn **one** read-only `small` triage subagent _before_ the confirmation gate, passing `$WORK`, `$DIFF_CMD`, `UNTRACKED_FILES`, the 2–4 sentence PR/AC summary, and `references/triage.md` (do **not** call `routing.mjs record` for this internal step). Promote **`Standard → Deep`** iff the triage subagent returns at least one `YES` backed by a concrete `file:line` quote from the diff; otherwise keep **`Standard`**. If no cheaper `small` model is resolvable, skip triage and stay on **`Standard`**.
 
 4. **Model lineup by tier:**
-   - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). *(Claude Code: `2× haiku` | Falsifier: `sonnet`.)*
-   - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). *(Claude Code: `2× sonnet` | Falsifier: `opus`.)*
-   - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). *(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)*
+   - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). _(Claude Code: `2× haiku` | Falsifier: `sonnet`.)_
+   - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). _(Claude Code: `2× sonnet` | Falsifier: `opus`.)_
+   - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). _(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)_
 
 5. **Confirmation gate:**
    - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
@@ -120,6 +122,7 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
 Read `references/reviewer.md` and dispatch all 2 (`Light`/`Standard`) or 3 (`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
 
 Each reviewer prompt must contain:
+
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. 2–4 sentence summary of PR intent, Acceptance Criteria, and any fetched ticket/design context.
 3. Paths of applicable `AGENTS.md` / `CLAUDE.md` files and of the tooling configs from Step 2.
@@ -142,6 +145,7 @@ When all reviewers finish, normalize their candidate items **before** launching 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
 Read `references/challenger.md` and spawn **one** Falsifier subagent (with its resolved `model` from Step 2 passed explicitly, as in Step 3), passing:
+
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. PR intent / AC summary, hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).

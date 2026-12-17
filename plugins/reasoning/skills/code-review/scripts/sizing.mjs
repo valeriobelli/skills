@@ -15,7 +15,13 @@ const FANOUT_CALLER_THRESHOLD = 8;
 const PATHSPEC_CHUNK_SIZE = 200;
 
 // User config (diff.external, textconv, color, noprefix/mnemonicPrefix/srcPrefix) must not alter the parsed output.
-const DIFF_SAFE_ARGS = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
+const DIFF_SAFE_ARGS = [
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+  "--src-prefix=a/",
+  "--dst-prefix=b/",
+];
 
 const LOCKFILES = new Set([
   "pnpm-lock.yaml",
@@ -171,11 +177,7 @@ function gitGrepFiles(work, symbol, headCommit) {
 
 function isLockOrSnapshot(relPath) {
   const base = posix.basename(relPath);
-  return (
-    LOCKFILES.has(base) ||
-    base.endsWith(".snap") ||
-    /(^|\/)__snapshots__\//.test(relPath)
-  );
+  return LOCKFILES.has(base) || base.endsWith(".snap") || /(^|\/)__snapshots__\//.test(relPath);
 }
 
 // Prompt files steer agent behaviour, so a rewrite of one is a behaviour change, not a docs edit.
@@ -242,9 +244,8 @@ function parseJsonc(text) {
   try {
     return JSON.parse(text);
   } catch {
-    const noComments = text.replace(
-      /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
-      (match) => (match.startsWith('"') ? match : ""),
+    const noComments = text.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (match) =>
+      match.startsWith('"') ? match : "",
     );
     const cleaned = noComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (match) =>
       match.startsWith('"') ? match : "",
@@ -515,9 +516,7 @@ function discoverContextFiles(work, changedPaths, headCommit, useWorkingTree) {
     if (!isPlainObject(parsed)) continue;
 
     const rawExtends =
-      posix.basename(configRel) === "package.json"
-        ? parsed.eslintConfig?.extends
-        : parsed.extends;
+      posix.basename(configRel) === "package.json" ? parsed.eslintConfig?.extends : parsed.extends;
     const specs = Array.isArray(rawExtends)
       ? rawExtends
       : typeof rawExtends === "string"
@@ -563,9 +562,7 @@ function isCompatiblePatchFloorBump(beforeSpec, afterSpec) {
   const re = /^([\^~])([1-9]\d*\.\d+)\.(\d+)$/;
   const m1 = beforeSpec.match(re);
   const m2 = afterSpec.match(re);
-  return Boolean(
-    m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2] && Number(m2[3]) > Number(m1[3]),
-  );
+  return Boolean(m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2] && Number(m2[3]) > Number(m1[3]));
 }
 
 function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, useWorkingTree) {
@@ -577,9 +574,7 @@ function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, use
         ? "{}"
         : readTreeFile(work, entry.oldPath || entry.path, baseCommit, false);
     const afterText =
-      entry.status === "D"
-        ? "{}"
-        : readTreeFile(work, entry.path, headCommit, useWorkingTree);
+      entry.status === "D" ? "{}" : readTreeFile(work, entry.path, headCommit, useWorkingTree);
 
     let beforePkg = null;
     let afterPkg = null;
@@ -593,7 +588,10 @@ function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, use
     if (!isPlainObject(beforePkg) || !isPlainObject(afterPkg)) {
       const combined = `${beforeText ?? ""}\n${afterText ?? ""}`;
       if (RUNTIME_DEP_KEYS.some((k) => combined.includes(`"${k}"`))) {
-        signals.push({ kind: "runtime_deps", detail: `${entry.path}: runtime dependency block edited` });
+        signals.push({
+          kind: "runtime_deps",
+          detail: `${entry.path}: runtime dependency block edited`,
+        });
       }
       continue;
     }
@@ -631,7 +629,10 @@ function extractLineExports(line, into) {
     for (const raw of list[1].split(",")) {
       const cleaned = raw.replace(/^\s*type\s+/, "").trim();
       if (!cleaned) continue;
-      const exported = cleaned.split(/\s+as\s+/).pop()?.trim();
+      const exported = cleaned
+        .split(/\s+as\s+/)
+        .pop()
+        ?.trim();
       // `default` would grep-match every default export and `switch` default in the repo.
       if (
         exported &&
@@ -752,7 +753,16 @@ function main() {
   const useWorkingTree = headCommit === null;
 
   const diffTarget = range ?? "HEAD";
-  const numstatOut = git(work, ["diff", ...DIFF_SAFE_ARGS, "--numstat", "-z", "-M", "-C", diffTarget, "--"]);
+  const numstatOut = git(work, [
+    "diff",
+    ...DIFF_SAFE_ARGS,
+    "--numstat",
+    "-z",
+    "-M",
+    "-C",
+    diffTarget,
+    "--",
+  ]);
   const nameStatusOut = git(work, [
     "diff",
     ...DIFF_SAFE_ARGS,
@@ -877,8 +887,14 @@ function main() {
   // Mechanical ratio: identical non-empty normalized hunk transformations repeating across >= 3 hunks.
   const hunkGroups = new Map();
   for (const hunk of prodHunks) {
-    const remNorm = hunk.removed.map((l) => l.trim()).filter(Boolean).join("\n");
-    const addNorm = hunk.added.map((l) => l.trim()).filter(Boolean).join("\n");
+    const remNorm = hunk.removed
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n");
+    const addNorm = hunk.added
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n");
     if (!remNorm && !addNorm) continue;
     const key = `${remNorm}\0=>\0${addNorm}`;
     const group = hunkGroups.get(key) ?? { count: 0, loc: 0 };
@@ -985,9 +1001,7 @@ function main() {
   // Band assignment.
   const deepSignals = riskSignals.filter(
     (s) =>
-      s.kind === "sensitive_path" ||
-      s.kind === "runtime_deps" ||
-      s.kind === "high_caller_fanout",
+      s.kind === "sensitive_path" || s.kind === "runtime_deps" || s.kind === "high_caller_fanout",
   );
   const reasons = [];
   let band;
@@ -999,9 +1013,7 @@ function main() {
     for (const sig of deepSignals) reasons.push(`${sig.kind}: ${sig.detail}`);
   } else if (
     riskSignals.length === 0 &&
-    (prodLoc === 0 ||
-      prodLoc < 60 ||
-      mechanicalRatio >= 0.75)
+    (prodLoc === 0 || prodLoc < 60 || mechanicalRatio >= 0.75)
   ) {
     band = "light";
     if (prodLoc === 0) {

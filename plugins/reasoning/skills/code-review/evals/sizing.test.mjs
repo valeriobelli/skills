@@ -159,7 +159,8 @@ test("excludes *.snap, __snapshots__/, and binary files; test-only and docs/conf
     "src/math.ts": "export const add = (a: number, b: number) => a + b;\n",
   });
   git(repo, ["checkout", "-b", "feat/tests-and-docs"]);
-  const longTest = Array.from({ length: 90 }, (_, i) => `expect(add(${i}, 1)).toBe(${i + 1});`).join("\n") + "\n";
+  const longTest =
+    Array.from({ length: 90 }, (_, i) => `expect(add(${i}, 1)).toBe(${i + 1});`).join("\n") + "\n";
   writeFiles(repo, {
     "README.md": "# Updated\nMore docs\n",
     ".eslintrc.json": '{\n  "rules": {}\n}\n',
@@ -184,7 +185,8 @@ test("small clean prod diff (< 60 prodLoc) is light, including tsconfig and CI w
   const repo = initRepo({ "src/util.ts": "export const double = (n: number) => n * 2;\n" });
   git(repo, ["checkout", "-b", "feat/small"]);
   writeFiles(repo, {
-    "src/util.ts": "export const double = (n: number) => n * 2;\nexport const triple = (n: number) => n * 3;\n",
+    "src/util.ts":
+      "export const double = (n: number) => n * 2;\nexport const triple = (n: number) => n * 3;\n",
     "src/author.ts": "const anyone = 'anyone';\nexport const label = anyone as string;\n",
     "tsconfig.json": '{\n  "compilerOptions": { "strict": true }\n}\n',
     ".github/workflows/ci.yml": "name: CI\non: [push]\n",
@@ -298,8 +300,14 @@ test("suppression or unsafe cast on a small prod diff blocks light and yields gr
 });
 
 test("mechanical multi-hunk repetition (>= 60 prodLoc, >= 3 hunks) and pure git mv classify as light", () => {
-  const beforeBlock = Array.from({ length: 10 }, (_, i) => `  const legacyVal${i} = readCustomer(${i});`).join("\n");
-  const afterBlock = Array.from({ length: 10 }, (_, i) => `  const accountVal${i} = readAccount(${i});`).join("\n");
+  const beforeBlock = Array.from(
+    { length: 10 },
+    (_, i) => `  const legacyVal${i} = readCustomer(${i});`,
+  ).join("\n");
+  const afterBlock = Array.from(
+    { length: 10 },
+    (_, i) => `  const accountVal${i} = readAccount(${i});`,
+  ).join("\n");
   const initial = {};
   for (const name of ["a", "b", "c", "d"]) {
     initial[`src/${name}.ts`] = `export function run_${name}() {\n${beforeBlock}\n  return 0;\n}\n`;
@@ -321,7 +329,8 @@ test("mechanical multi-hunk repetition (>= 60 prodLoc, >= 3 hunks) and pure git 
 
   // Pure git mv rename on a 90-line prod file -> 0 line edits, mechanicalRatio 1, light.
   const moveRepo = initRepo({
-    "src/oldService.ts": Array.from({ length: 90 }, (_, i) => `export const c${i} = ${i};`).join("\n") + "\n",
+    "src/oldService.ts":
+      Array.from({ length: 90 }, (_, i) => `export const c${i} = ${i};`).join("\n") + "\n",
   });
   git(moveRepo, ["checkout", "-b", "refactor/move"]);
   git(moveRepo, ["mv", "src/oldService.ts", "src/newService.ts"]);
@@ -338,7 +347,8 @@ test("> 400 prodLoc or > 600 handWrittenLoc with prod changes classifies as deep
   const repo = initRepo();
   git(repo, ["checkout", "-b", "feat/large"]);
   writeFiles(repo, {
-    "src/feature.ts": Array.from({ length: 405 }, (_, i) => `export const line${i} = ${i};`).join("\n") + "\n",
+    "src/feature.ts":
+      Array.from({ length: 405 }, (_, i) => `export const line${i} = ${i};`).join("\n") + "\n",
   });
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "feat: >400 prod LOC"]);
@@ -350,7 +360,8 @@ test("> 400 prodLoc or > 600 handWrittenLoc with prod changes classifies as deep
   const mixedRepo = initRepo();
   git(mixedRepo, ["checkout", "-b", "feat/mixed-600"]);
   writeFiles(mixedRepo, {
-    "src/app.ts": Array.from({ length: 40 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n",
+    "src/app.ts":
+      Array.from({ length: 40 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n",
     "src/app.test.ts": Array.from({ length: 570 }, (_, i) => `// test line ${i}`).join("\n") + "\n",
   });
   git(mixedRepo, ["add", "-A"]);
@@ -435,7 +446,11 @@ test("sensitive paths and runtime dependencies changes classify as deep", () => 
       writeFiles(repo, {
         "package.json":
           JSON.stringify(
-            { name: "app", dependencies: { react: "^19.0.3" }, devDependencies: { vitest: "^2.0.0" } },
+            {
+              name: "app",
+              dependencies: { react: "^19.0.3" },
+              devDependencies: { vitest: "^2.0.0" },
+            },
             null,
             2,
           ) + "\n",
@@ -459,17 +474,21 @@ test("sensitive paths and runtime dependencies changes classify as deep", () => 
 test("high_caller_fanout (>= 8 non-generated callers) triggers deep on signature or body edits", () => {
   const files = {
     ".gitattributes": "src/gen.ts linguist-generated=true\n",
-    "src/shared.ts": "export function computeOrderHash(\n  id: string,\n): string {\n  return id.trim();\n}\n",
-    "src/gen.ts": "import { computeOrderHash } from './shared';\nexport const g = computeOrderHash('x');\n",
+    "src/shared.ts":
+      "export function computeOrderHash(\n  id: string,\n): string {\n  return id.trim();\n}\n",
+    "src/gen.ts":
+      "import { computeOrderHash } from './shared';\nexport const g = computeOrderHash('x');\n",
   };
   for (let i = 1; i <= 8; i += 1) {
-    files[`src/caller${i}.ts`] = `import { computeOrderHash } from './shared';\nexport const c${i} = computeOrderHash('${i}');\n`;
+    files[`src/caller${i}.ts`] =
+      `import { computeOrderHash } from './shared';\nexport const c${i} = computeOrderHash('${i}');\n`;
   }
   const repo = initRepo(files);
   git(repo, ["checkout", "-b", "feat/fanout"]);
   // Modify only the body inside computeOrderHash (not the `export function` line itself).
   writeFiles(repo, {
-    "src/shared.ts": "export function computeOrderHash(\n  id: string,\n): string {\n  return id.trim().toLowerCase();\n}\n",
+    "src/shared.ts":
+      "export function computeOrderHash(\n  id: string,\n): string {\n  return id.trim().toLowerCase();\n}\n",
   });
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "feat: tweak computeOrderHash body"]);
@@ -487,12 +506,16 @@ test("high_caller_fanout catches a pure insertion in an export that follows a UR
     "export function computeOrderHash(id: string): string {\n  return id.trim();\n}\n";
   const files = { "src/shared.ts": before };
   for (let i = 1; i <= 8; i += 1) {
-    files[`src/caller${i}.ts`] = `import { computeOrderHash } from './shared';\nexport const c${i} = computeOrderHash('${i}');\n`;
+    files[`src/caller${i}.ts`] =
+      `import { computeOrderHash } from './shared';\nexport const c${i} = computeOrderHash('${i}');\n`;
   }
   const repo = initRepo(files);
   git(repo, ["checkout", "-b", "feat/guard"]);
   writeFiles(repo, {
-    "src/shared.ts": before.replace("{\n  return", "{\n  if (!id) throw new Error('empty');\n  return"),
+    "src/shared.ts": before.replace(
+      "{\n  return",
+      "{\n  if (!id) throw new Error('empty');\n  return",
+    ),
   });
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "feat: guard computeOrderHash"]);
@@ -554,8 +577,10 @@ test("discovers scoped AGENTS.md/CLAUDE.md and extended tsconfig files while ski
     "AGENTS.md": "# Root rules\n",
     "tsconfig.base.json": '{\n  // JSONC comment\n  "compilerOptions": { "strict": true, }\n}\n',
     "packages/web/CLAUDE.md": "# Web rules\n",
-    "packages/web/package.json": JSON.stringify({ name: "@acme/web", prettier: { semi: true } }, null, 2) + "\n",
-    "packages/web/tsconfig.json": '{\n  // extends workspace base\n  "extends": "../../tsconfig.base.json",\n}\n',
+    "packages/web/package.json":
+      JSON.stringify({ name: "@acme/web", prettier: { semi: true } }, null, 2) + "\n",
+    "packages/web/tsconfig.json":
+      '{\n  // extends workspace base\n  "extends": "../../tsconfig.base.json",\n}\n',
     "packages/web/src/App.tsx": "export const App = () => null;\n",
     "packages/api/AGENTS.md": "# Sibling API rules\n",
     "packages/api/tsconfig.json": '{ "compilerOptions": {} }\n',

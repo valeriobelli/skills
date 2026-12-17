@@ -18,15 +18,18 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 ## The Eight Review Lenses
 
 ### 1. Simplification & Deletion
+
 - **Delete what earns nothing:** dead code, unreachable branches, unused exports/props/configs/dependencies, redundant wrapper elements/functions, duplicate `try/catch` blocks inside an already-caught pipeline, and explicit type annotations the compiler already infers.
 - **Reduce concepts, not just relocate them:** count the concepts a reader must hold to follow the change. When a refactor moves branches around without eliminating states, layers, or indirection, propose the named structural move that makes branches disappear (e.g., hoisting a boundary check, replacing parallel booleans with a union, collapsing duplicate flows).
 
 ### 2. Optimal, Human-Readable APIs & Idioms
+
 - **Challenge acceptable-but-clunky code** when a standard-library, runtime, framework, or existing workspace API expresses the same intent linearly and clearly to a human reader — never obscure code-golf.
   - Examples of high-value upgrades: `items.at(-1)` over `items[items.length - 1]` on dynamic arrays (note: on fixed `as const` tuples, `.at()` widens to `| undefined`); `AbortController` `{ signal }` over manual `removeEventListener` bookkeeping; `URL` / `URLSearchParams` over string concatenation; `Promise.allSettled` when partial results beat all-or-nothing failure; assertion matchers that print actual vs. expected values instead of `true`/`false`.
 - **Verify runtime support:** check target engines/browsers/platforms in the repo (`package.json`, `tsconfig`, platform configs) before recommending a newer API so it introduces neither a crash nor hidden polyfill bloat.
 
 ### 3. Correctness, Static Types & Runtime Boundaries
+
 - **State, edge, and lifecycle transitions:** trace empty, zero, boundary, loading, and error states, concurrency/race windows, and cleanup paths. For stateful flows, trace every entry point too: deep link, page refresh, back/forward navigation into a step that was skipped, and a signed-out or expired session.
 - **Module-load purity:** flag side effects or time/random/environment reads (`Date.now()`, `Math.random()`, I/O) evaluated once at module import time when they must run per call.
 - **Formal type rigor (TypeScript & typed languages):**
@@ -36,6 +39,7 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
   - Hoist nullability narrowing, `invariant` checks, or framework error/loading boundaries so downstream code stops repeating defensive null checks.
 
 ### 4. System Design, Patterns & Spec Alignment
+
 - **Specs & UX:** verify behavior and UI states against the stated Acceptance Criteria, linked tickets, and design specs (including error/empty/loading feedback and accessibility: semantic roles, labels, keyboard/screen-reader usability). When the change has to decide a behavior the spec leaves open (whitespace-only input, the exact boundary of a limit, what a signed-out user sees), raise it as a question for product or QA instead of choosing a rule yourself.
 - **Locale & market assumptions:** in code that serves more than one country or language, flag hard-coded country, locale, currency, timezone, or phone/address formats; user-visible strings outside the translation system; sentences built by concatenating translated fragments (word order and plurals break) instead of one interpolated message; numbers, dates, and money formatted by hand instead of `Intl` or the workspace formatter; and layouts that assume left-to-right text or English string lengths.
 - **Cross-target code:** when a module runs on more than one target (server and client render, web and native, browser and Node, several apps sharing one package), check that every touched API, style property, route, and deep link exists on each target, e.g. `window` read during server render or a style the native renderer ignores.
@@ -45,31 +49,35 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 - **Codebase consistency:** reuse canonical helpers, schemas, and error utilities already in the repository instead of introducing near-duplicates, and design-system tokens or shared constants instead of hard-coded colors, spacing, typography, breakpoints, or timeouts (a deliberate departure keeps the literal with a comment saying why); check sibling apps/configs when a shared convention changes.
 
 ### 5. Performance, Scale & Cost
+
 - **Real bottlenecks:** flag N+1 queries, sequential network waterfalls where calls can run in parallel, unbounded loops or growing in-memory collections, recreating components inside render, subscribing high in a UI tree so small updates re-render whole screens/lists, redundant `async/await` wrappers allocating extra promises, and unthrottled telemetry/log storms or 100% sampling spikes.
 - **Skip unmeasured micro-optimizations:** leave cheap, linear in-render operations (filtering a handful of items, simple formatting, inline callbacks with no memoized child) alone. Recommend memoization (`useMemo`, `useCallback`, caches) only when the computation is demonstrably expensive, referential identity drives an effect/memoized subtree, or load requires it.
 
 ### 6. Security & Dependency Discipline
+
 - **Trust boundaries & secrets:** check input validation/encoding (injection, XSS, SSRF), authentication/authorization and cookie scoping (`SameSite`, `Secure`, domain), and ensure secrets or real credentials never land in code, logs, or `.env.dist` / example files.
 - **Error exposure:** upstream or vendor error bodies returned to clients, rendered, or logged in full can leak internals or personal data; return a generic error and send the detail to the error tracker.
 - **Dependencies:** question new dependencies when the standard library or existing stack suffices; for upgrades, check single-package isolation, breaking changelog notes, and lockfile consistency; in workspaces, check that one package is not pinned to different versions across packages and that each sits in the right runtime / `peer` / `dev` section.
 
 ### 7. Testing Quality
+
 - **Behavior over internals:** tests should exercise real user/caller behavior and accessible queries (`getByRole`, `getByLabelText`, `getByAltText`), render through the real providers, router, and locale/translation context via the test library's wrapper option, and mock only at process or network boundaries.
 - **False-green traps:** flag tests that mock internal child components or collaborators under test, including the codebase's own hooks, contexts, and providers ("artificial happy paths"), error boundaries that silently swallow thrown assertion targets, shared mutable state or unreset mocks leaking across tests, and zero-value tests worth deleting.
 - **What the test proves:** each title states the condition and the observable outcome and matches what the body asserts (flag titles that restate the function name, narrate implementation calls, or contradict the assertion). Expected values are written inline rather than recomputed with production logic or shared helpers, so a reader sees the expected output at a glance. Snapshots of whole style or object trees that churn on any refactor give way to targeted assertions.
 - **Missing regression coverage:** flag risky new branches, bug fixes, boundary parsers, or state transitions that lack a test proving they work and fail when broken, plus an untested default/initial state or flag/experiment arm.
 
 ### 8. Naming, Comments & Tech Debt
+
 - **Audit every added or renamed identifier** for what it tells a reader. Flag a name only when it misleads, never for taste, and defer to naming rules in the repo's `AGENTS.md` / `CLAUDE.md`:
-  - *Wrong kind* — a value named like an action or a function named like a value, a plural or `…Ids` name holding something else, a boolean that reads as the opposite of its truth value.
-  - *Transient context in a durable name* — ticket, experiment, flag, sprint, or vendor codes, or `New` / `V2` / `Temp`, baked into a symbol that will outlive them; a generic helper named after the one feature that first used it.
-  - *Domain drift* — a name that contradicts the data model or the product's own language, one concept under two names within the change, or a new name that collides with an existing workspace symbol meaning something else.
+  - _Wrong kind_ — a value named like an action or a function named like a value, a plural or `…Ids` name holding something else, a boolean that reads as the opposite of its truth value.
+  - _Transient context in a durable name_ — ticket, experiment, flag, sprint, or vendor codes, or `New` / `V2` / `Temp`, baked into a symbol that will outlive them; a generic helper named after the one feature that first used it.
+  - _Domain drift_ — a name that contradicts the data model or the product's own language, one concept under two names within the change, or a new name that collides with an existing workspace symbol meaning something else.
 - **Audit every added or modified comment:**
-  - *Tautology* (restates what the code, types, globs, or config keys right below already show, even when framed as a "why") → recommend deleting it (or renaming a symbol so the code speaks for itself).
-  - *Stale or misleading* (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
-  - *"Keep in sync" warning* → recommend replacing prose with one shared definition or an automated drift test.
-  - *Genuine "why" / workaround* (external constraint, upstream bug, or non-obvious trap that covering the comment would hide) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
-  - *Missing "why"* — a non-obvious literal, workaround, or departure from a token or convention whose reason is not already shown by the code, glob, or config key → ask for a one-line comment saying why.
+  - _Tautology_ (restates what the code, types, globs, or config keys right below already show, even when framed as a "why") → recommend deleting it (or renaming a symbol so the code speaks for itself).
+  - _Stale or misleading_ (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
+  - _"Keep in sync" warning_ → recommend replacing prose with one shared definition or an automated drift test.
+  - _Genuine "why" / workaround_ (external constraint, upstream bug, or non-obvious trap that covering the comment would hide) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
+  - _Missing "why"_ — a non-obvious literal, workaround, or departure from a token or convention whose reason is not already shown by the code, glob, or config key → ask for a one-line comment saying why.
 - **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
 
 ---
@@ -80,6 +88,7 @@ Return a concise markdown list of candidate findings (cap at the highest-leverag
 
 ```markdown
 ### [C1] `path/to/file.ts:L12-L18`
+
 - **Lens:** <Simplification | Optimal API | Correctness & Types | Architecture & Specs | Performance | Security | Tests | Naming, Comments & Debt>
 - **Suggested severity:** <Critical | Nit | FYI>
 - **Claim:** <1–2 factual sentences stating what is wrong or suboptimal and what happens as a result.>

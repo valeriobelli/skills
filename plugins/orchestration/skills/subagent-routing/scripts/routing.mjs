@@ -3,7 +3,14 @@
 // Commands: context, record, mark. Output is JSON on stdout.
 // Exit codes: 0 ok, 2 bad arguments or an internal error. No dependencies.
 
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -223,7 +230,11 @@ function summarize(entries) {
         shape.days.add(entry.ts.slice(0, 10));
       }
       if (typeof entry.project === "string") shape.projects.add(entry.project);
-      if (typeof entry.charter === "string" && entry.charter && !shape.charters.includes(entry.charter)) {
+      if (
+        typeof entry.charter === "string" &&
+        entry.charter &&
+        !shape.charters.includes(entry.charter)
+      ) {
         shape.charters.push(entry.charter);
       }
     }

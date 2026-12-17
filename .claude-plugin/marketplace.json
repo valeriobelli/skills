@@ -14,12 +14,7 @@
       "source": "./plugins/orchestration",
       "strict": false,
       "version": "0.1.0",
-      "keywords": [
-        "subagents",
-        "delegation",
-        "models",
-        "orchestration"
-      ]
+      "keywords": ["subagents", "delegation", "models", "orchestration"]
     },
     {
       "name": "reasoning",
@@ -27,13 +22,7 @@
       "source": "./plugins/reasoning",
       "strict": false,
       "version": "0.4.0",
-      "keywords": [
-        "planning",
-        "reasoning",
-        "debate",
-        "review",
-        "code-review"
-      ]
+      "keywords": ["planning", "reasoning", "debate", "review", "code-review"]
     },
     {
       "name": "writing",
@@ -41,13 +30,7 @@
       "source": "./plugins/writing",
       "strict": false,
       "version": "0.2.0",
-      "keywords": [
-        "writing",
-        "prose",
-        "editing",
-        "style",
-        "de-llmify"
-      ]
+      "keywords": ["writing", "prose", "editing", "style", "de-llmify"]
     }
   ]
 }

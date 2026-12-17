@@ -4,7 +4,7 @@ The skill ships two wired strategies. Pick the non-default only when the task cl
 
 ## 1. Debate rounds (default)
 
-Structure: N critic agents, one synthesizer (the main thread). Every round, all N agents attack the *same current plan draft* in parallel. The synthesizer revises after each round.
+Structure: N critic agents, one synthesizer (the main thread). Every round, all N agents attack the _same current plan draft_ in parallel. The synthesizer revises after each round.
 
 ```
 Round 1: empty plan → N critics seed proposals + critiques → synth produces draft v1
@@ -34,7 +34,7 @@ Round k:
 
 ## Prompt-structure differences (red-blue specifics)
 
-Red-blue is *not* "debate rounds with role labels." It has a different turn structure:
+Red-blue is _not_ "debate rounds with role labels." It has a different turn structure:
 
 - **Blue's prompt:** "You are the plan's author. Your prior plan (or empty if round 1) is below. Update it to explicitly address each red-team attack from round N-1. Your output IS the new plan draft."
 - **Red's prompt:** "You are the attacker. Below is the current plan. Surface 3–5 attack surfaces: untrusted inputs, partial-failure modes, race conditions, abuse vectors, rollback paths. For each, name the prerequisite for the attack and the realistic impact."

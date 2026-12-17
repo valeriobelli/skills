@@ -75,7 +75,8 @@ function ledgerLines(dirs) {
 function writeLedger(dirs, entries) {
   writeFileSync(
     join(dirs.state, "ledger.jsonl"),
-    entries.map((entry) => (typeof entry === "string" ? entry : JSON.stringify(entry))).join("\n") + "\n",
+    entries.map((entry) => (typeof entry === "string" ? entry : JSON.stringify(entry))).join("\n") +
+      "\n",
   );
 }
 
@@ -163,7 +164,10 @@ test("context lists every shape and skips ledger lines that are not JSON objects
 test("context keeps the last five distinct charters of a shape", () => {
   const dirs = sandbox();
   const charters = ["one", "two", "two", "three", "four", "five", "six"];
-  writeLedger(dirs, charters.map((charter) => batch("2026-01-05", { charter })));
+  writeLedger(
+    dirs,
+    charters.map((charter) => batch("2026-01-05", { charter })),
+  );
   const [shape] = ok(dirs, ["context"]).shapes;
   assert.equal(shape.batches, 7);
   assert.deepEqual(shape.charters, ["two", "three", "four", "five", "six"]);
@@ -219,7 +223,10 @@ test("a prefix written with ~ or through a symlink matches the project", () => {
   const dirs = sandbox();
   writeRoutes(dirs, { version: 1, tiers: twoProviders, sameProviderOnly: ["~/work"] });
   assert.equal(ok(dirs, ["context"], { env: { HOME: dirs.root } }).restricted, true);
-  assert.equal(ok(dirs, ["context"], { cwd: dirs.workOther, env: { HOME: dirs.root } }).restricted, false);
+  assert.equal(
+    ok(dirs, ["context"], { cwd: dirs.workOther, env: { HOME: dirs.root } }).restricted,
+    false,
+  );
 
   // With no usable home directory, ~ cannot be resolved, so the file is rejected.
   assert.equal(ok(dirs, ["context"], { env: { HOME: "" } }).routesStatus, "invalid");
@@ -292,13 +299,20 @@ test("a routing file that cannot be read is invalid, not missing", () => {
 
 const recordArgs = [
   "record",
-  "--row", "checklist",
-  "--shape", "sql-migration-check",
-  "--tier", "small",
-  "--model", "claude-agent/haiku",
-  "--count", "3",
-  "--charter", "Check a migration against the locking checklist",
-  "--tool", "opencode",
+  "--row",
+  "checklist",
+  "--shape",
+  "sql-migration-check",
+  "--tier",
+  "small",
+  "--model",
+  "claude-agent/haiku",
+  "--count",
+  "3",
+  "--charter",
+  "Check a migration against the locking checklist",
+  "--tool",
+  "opencode",
 ];
 
 test("record appends one batch entry", () => {
@@ -366,8 +380,30 @@ test("record starts a new line when the ledger has lost its final newline", () =
 test("record trims, flattens and truncates the charter", () => {
   const dirs = sandbox();
   const long = `  first line\nsecond   line ${"x".repeat(300)}  `;
-  ok(dirs, ["record", "--row", "extract", "--shape", "extract", "--tier", "inherit", "--tool", "opencode", "--charter", long]);
-  const base = ["record", "--row", "extract", "--shape", "extract", "--tier", "inherit", "--tool", "opencode"];
+  ok(dirs, [
+    "record",
+    "--row",
+    "extract",
+    "--shape",
+    "extract",
+    "--tier",
+    "inherit",
+    "--tool",
+    "opencode",
+    "--charter",
+    long,
+  ]);
+  const base = [
+    "record",
+    "--row",
+    "extract",
+    "--shape",
+    "extract",
+    "--tier",
+    "inherit",
+    "--tool",
+    "opencode",
+  ];
   // The cut falls after the emoji, which must not be split in two.
   ok(dirs, [...base, "--charter", `${"a".repeat(199)}😀 tail`]);
   // The cut falls on a space, which must not be left at the end.
@@ -381,7 +417,19 @@ test("record trims, flattens and truncates the charter", () => {
 
 test("record stores a null model for an inherited batch", () => {
   const dirs = sandbox();
-  ok(dirs, ["record", "--row", "explain", "--shape", "explain", "--tier", "inherit", "--model", "ignored/model", "--tool", "claude-code"]);
+  ok(dirs, [
+    "record",
+    "--row",
+    "explain",
+    "--shape",
+    "explain",
+    "--tier",
+    "inherit",
+    "--model",
+    "ignored/model",
+    "--tool",
+    "claude-code",
+  ]);
   const entry = JSON.parse(ledgerLines(dirs)[0]);
   assert.equal(entry.model, null);
   assert.equal(entry.count, 1);
@@ -401,7 +449,18 @@ test("record accepts a model alias for claude-code and a reference for opencode"
 
 test("record rejects bad arguments and writes nothing", () => {
   const dirs = sandbox();
-  const valid = ["--row", "extract", "--shape", "extract", "--tier", "small", "--model", "claude-agent/haiku", "--tool", "opencode"];
+  const valid = [
+    "--row",
+    "extract",
+    "--shape",
+    "extract",
+    "--tier",
+    "small",
+    "--model",
+    "claude-agent/haiku",
+    "--tool",
+    "opencode",
+  ];
   // A later occurrence of a flag wins, so each case overrides one valid value.
   const rejected = [
     [["--tier", "large"], /--tier must be one of/],
@@ -425,7 +484,17 @@ test("record rejects bad arguments and writes nothing", () => {
   const missingRow = run(dirs, ["record", ...valid.slice(2)]);
   assert.equal(missingRow.code, 2);
   assert.match(missingRow.stderr, /--row must be/);
-  const missingModel = run(dirs, ["record", "--row", "extract", "--shape", "extract", "--tier", "small", "--tool", "opencode"]);
+  const missingModel = run(dirs, [
+    "record",
+    "--row",
+    "extract",
+    "--shape",
+    "extract",
+    "--tier",
+    "small",
+    "--tool",
+    "opencode",
+  ]);
   assert.equal(missingModel.code, 2);
   assert.match(missingModel.stderr, /--model must be/);
   assert.equal(ledgerLines(dirs).length, 0);
@@ -469,7 +538,17 @@ test("a shape named after its row is never proposed", () => {
     batch("2026-01-06", generic),
     batch("2026-01-07", generic),
   ]);
-  const json = ok(dirs, ["record", "--row", "locate", "--shape", "locate", "--tier", "inherit", "--tool", "opencode"]);
+  const json = ok(dirs, [
+    "record",
+    "--row",
+    "locate",
+    "--shape",
+    "locate",
+    "--tier",
+    "inherit",
+    "--tool",
+    "opencode",
+  ]);
   assert.equal(json.shape.batches, 4);
   assert.equal(json.shape.days, 4);
   assert.equal(json.promote, false);
@@ -530,7 +609,12 @@ test("a later mark replaces an earlier one", () => {
 test("mark rejects bad arguments and writes nothing", () => {
   const dirs = sandbox();
   // The second shape exists in the ledger, but only as a status line.
-  const statusOnly = { type: "status", ts: "2026-01-08T10:00:00.000Z", shape: "status-only", status: "declined" };
+  const statusOnly = {
+    type: "status",
+    ts: "2026-01-08T10:00:00.000Z",
+    shape: "status-only",
+    status: "declined",
+  };
   writeLedger(dirs, [...threeDays, statusOnly]);
   const rejected = [
     [["--shape", "status-only", "--status", "promoted"], /has no recorded batches/],

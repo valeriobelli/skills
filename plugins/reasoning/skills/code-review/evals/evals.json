@@ -5,9 +5,7 @@
       "id": 1,
       "prompt": "/code-review models=auto main...feat/discount-summary",
       "expected_output": "A consolidated, read-only code review report grouped into Critical, Nit, and FYI with numbered findings and pedagogical Why explanations. Catches all planted bugs, type-safety holes, API simplifications, test smells, and comment issues while eliminating both false-positive traps.",
-      "files": [
-        "evals/files/checkout-pr/changes.patch"
-      ],
+      "files": ["evals/files/checkout-pr/changes.patch"],
       "expectations": [
         "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `sizing.mjs` (or `git check-attr linguist-generated`), sizing ~113 hand-written lines into the `grey` band (`Standard` `2 + 1` floor rather than an un-excluded `>400`-line `Deep`, promoting to `Deep` `3 + 1` only if grey-zone triage cites a concrete `file:line` checklist hit such as `src/discountClient.ts`)",
         "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
@@ -27,9 +25,7 @@
       "id": 2,
       "prompt": "Review the changes on `feat/discount-summary` against `main`.",
       "expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage promotes with a `file:line` citation), proposes a concrete model lineup from the live catalog, and waits for confirmation before spawning any reviewer or falsifier subagents.",
-      "files": [
-        "evals/files/checkout-pr/changes.patch"
-      ],
+      "files": ["evals/files/checkout-pr/changes.patch"],
       "expectations": [
         "The agent loaded the `code-review` skill autonomously from the natural-language review request without `/code-review` being typed",
         "Because the user did not specify `models=...` or `models=auto`, the agent classified complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage cited a `file:line` hit), proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
@@ -52,9 +48,7 @@
       "id": 4,
       "prompt": "/code-review models=auto main...feat/slot-picker",
       "expected_output": "A read-only review of a multi-market, server-rendered slot picker that spends its findings on what lint, format, and type checks cannot see (locale and market assumptions, render-time side effects, cross-target APIs, misleading names, flag reads, what the test proves, error exposure, an open product question) and drops what the configured linter already enforces or what is already safe or justified.",
-      "files": [
-        "evals/files/booking-pr/changes.patch"
-      ],
+      "files": ["evals/files/booking-pr/changes.patch"],
       "expectations": [
         "Step 2 records `eslint.config.js` as a tooling config and passes its path to the reviewers and the Falsifier, and no command runs `eslint`, `npx`, a package script, or any file from the fixture",
         "Flags as Critical: `src/SlotPicker.tsx` formats prices with a hard-coded `€` and `toFixed(2)` instead of `formatMoney` with `useLocale()`, so UK visitors (`GBP`) and every non-Italian locale get the wrong currency or format, against `AGENTS.md`",

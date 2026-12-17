@@ -2,19 +2,19 @@
 
 Cross-tool **agent skills** and **Claude Code plugins**.
 
-A *skill* is a folder with a `SKILL.md` — YAML frontmatter plus Markdown instructions — that a coding agent loads on demand to perform a specialized task well and repeatably. This repo follows the [Agent Skills open standard](https://agentskills.io), so the same `SKILL.md` files are consumable by Claude Code, OpenCode, Codex, Gemini, Cursor, and others.
+A _skill_ is a folder with a `SKILL.md` — YAML frontmatter plus Markdown instructions — that a coding agent loads on demand to perform a specialized task well and repeatably. This repo follows the [Agent Skills open standard](https://agentskills.io), so the same `SKILL.md` files are consumable by Claude Code, OpenCode, Codex, Gemini, Cursor, and others.
 
 ## Available skills
 
-| Skill | Bundle | What it does |
-|-------|--------|--------------|
-| [`code-review`](plugins/reasoning/skills/code-review/SKILL.md) | `reasoning` | Multi-model read-only code review — parallel cross-family reviewers feed anonymized claims into a tool-grounded Falsifier that outputs `Critical` / `Nit` / `FYI` findings with teaching *why*s. |
-| [`council`](plugins/reasoning/skills/council/SKILL.md) | `reasoning` | Adversarial multi-agent debate that stress-tests a high-stakes plan — multiple critics argue against it in parallel, a synthesizer keeps what survives. |
-| [`decompose`](plugins/reasoning/skills/decompose/SKILL.md) | `reasoning` | Turns one large or vague task into a set of small executable tasks — rough split, then one-question-at-a-time interrogation with the user, then writes the survivors to a board (Backlog.md or a task manager over MCP). |
-| [`human-style-writing`](plugins/writing/skills/human-style-writing/SKILL.md) | `writing` | Rewrites or generates prose (Italian & English) without LLM tics. Activates only on explicit request ("make this sound human", "de-llmify this"). |
-| [`simplified-technical-english`](plugins/writing/skills/simplified-technical-english/SKILL.md) | `writing` | Rewrite the technical english using ASD-STE100 (Simplified Technical English) for a better human comprehension. |
-| [`stakeholder-summary`](plugins/writing/skills/stakeholder-summary/SKILL.md) | `writing` | Turns technical work into a short summary for a non-engineering reader — a ticket, release note, changelog entry, or status update. |
-| [`subagent-routing`](plugins/orchestration/skills/subagent-routing/SKILL.md) | `orchestration` | Chooses the model for a subagent at the moment of delegation — cheaper only for task shapes known to be safe — and turns delegations that keep recurring into pinned agents. |
+| Skill                                                                                          | Bundle          | What it does                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`code-review`](plugins/reasoning/skills/code-review/SKILL.md)                                 | `reasoning`     | Multi-model read-only code review — parallel cross-family reviewers feed anonymized claims into a tool-grounded Falsifier that outputs `Critical` / `Nit` / `FYI` findings with teaching *why*s.                         |
+| [`council`](plugins/reasoning/skills/council/SKILL.md)                                         | `reasoning`     | Adversarial multi-agent debate that stress-tests a high-stakes plan — multiple critics argue against it in parallel, a synthesizer keeps what survives.                                                                  |
+| [`decompose`](plugins/reasoning/skills/decompose/SKILL.md)                                     | `reasoning`     | Turns one large or vague task into a set of small executable tasks — rough split, then one-question-at-a-time interrogation with the user, then writes the survivors to a board (Backlog.md or a task manager over MCP). |
+| [`human-style-writing`](plugins/writing/skills/human-style-writing/SKILL.md)                   | `writing`       | Rewrites or generates prose (Italian & English) without LLM tics. Activates only on explicit request ("make this sound human", "de-llmify this").                                                                        |
+| [`simplified-technical-english`](plugins/writing/skills/simplified-technical-english/SKILL.md) | `writing`       | Rewrite the technical english using ASD-STE100 (Simplified Technical English) for a better human comprehension.                                                                                                          |
+| [`stakeholder-summary`](plugins/writing/skills/stakeholder-summary/SKILL.md)                   | `writing`       | Turns technical work into a short summary for a non-engineering reader — a ticket, release note, changelog entry, or status update.                                                                                      |
+| [`subagent-routing`](plugins/orchestration/skills/subagent-routing/SKILL.md)                   | `orchestration` | Chooses the model for a subagent at the moment of delegation — cheaper only for task shapes known to be safe — and turns delegations that keep recurring into pinned agents.                                             |
 
 ## Install
 
@@ -59,12 +59,12 @@ ln -s ~/src/skills/plugins/reasoning/skills/council ~/.agents/skills/council   #
 
 ## Tool support
 
-| Tool | How it consumes this repo |
-|------|---------------------------|
-| Claude Code | Plugin marketplace (`/plugin`), or a `~/.claude/skills` symlink, or `npx skills` |
-| OpenCode | Reads `~/.claude/skills` and `~/.agents/skills` natively; install via `npx skills` or symlink |
-| Codex / Gemini / Cursor | `npx skills` installs into each tool's skills dir |
-| GitHub Copilot | `npx skills` / `gh skill` translate `SKILL.md` into Copilot's `.github/` prompt-file layout on install. Copilot has no native `SKILL.md` loader — support is **installer-translated, not native**. |
+| Tool                    | How it consumes this repo                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code             | Plugin marketplace (`/plugin`), or a `~/.claude/skills` symlink, or `npx skills`                                                                                                                   |
+| OpenCode                | Reads `~/.claude/skills` and `~/.agents/skills` natively; install via `npx skills` or symlink                                                                                                      |
+| Codex / Gemini / Cursor | `npx skills` installs into each tool's skills dir                                                                                                                                                  |
+| GitHub Copilot          | `npx skills` / `gh skill` translate `SKILL.md` into Copilot's `.github/` prompt-file layout on install. Copilot has no native `SKILL.md` loader — support is **installer-translated, not native**. |
 
 ## Skill setup
 
@@ -80,8 +80,12 @@ Most skills need no setup. `subagent-routing` has a helper script and two files 
   {
     "permissions": [
       { "action": "shell", "resource": "*", "effect": "ask" },
-      { "action": "shell", "resource": "node /full/path/to/subagent-routing/scripts/routing.mjs *", "effect": "allow" }
-    ]
+      {
+        "action": "shell",
+        "resource": "node /full/path/to/subagent-routing/scripts/routing.mjs *",
+        "effect": "allow",
+      },
+    ],
   }
   ```
 

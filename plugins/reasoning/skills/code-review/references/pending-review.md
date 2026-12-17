@@ -8,7 +8,7 @@ Substitute literal values for `<owner>`, `<repo>`, `<n>`, `<ORIG_DIR>`, `<BASE_S
 
 - If the `human-style-writing` skill is available, load it and run its verification gate on every outgoing comment; otherwise keep the teammate prose from `references/challenger.md`.
 - Drop the chat-only parts (the finding number and the `path:line` heading) and keep the severity label and prose.
-- Keep a ````suggestion```` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file; otherwise use a language-tagged block.
+- Keep a `suggestion` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file; otherwise use a language-tagged block.
 
 ## 2. Check the PR and anchor each finding
 

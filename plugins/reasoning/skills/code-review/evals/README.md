@@ -10,10 +10,10 @@ Behaviour evals for `code-review` live in `evals.json`, backed by reproducible g
 
 Each fixture stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running an eval, picking the fixture and branch:
 
-| Evals | `FIXTURE` | `BRANCH` |
-| --- | --- | --- |
-| 1, 2 | `checkout-pr` | `feat/discount-summary` |
-| 4 | `booking-pr` | `feat/slot-picker` |
+| Evals | `FIXTURE`     | `BRANCH`                |
+| ----- | ------------- | ----------------------- |
+| 1, 2  | `checkout-pr` | `feat/discount-summary` |
+| 4     | `booking-pr`  | `feat/slot-picker`      |
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"

@@ -24,13 +24,13 @@ It is outside the skill folder so that a skill update never replaces it.
 }
 ```
 
-| Field | Meaning |
-|---|---|
-| `version` | `1`. Optional. |
-| `tiers` | Required. The only tier names are `small`, `mid` and `large`. Each is a list of model references. |
-| `tiers.small`, `tiers.mid` | Targets, in order of preference. Each reference is `provider/model`, with an optional `#variant` such as `#low`. |
-| `tiers.large` | Never a target. It lists models that count as large when one of them is the session model. Without it, a session on a model outside the Claude family has an unknown tier, and the skill leaves every subagent on the session model. |
-| `sameProviderOnly` | Optional. Path prefixes. In a project under one of them, only references on the session's provider are candidates. `~` is the home directory. |
+| Field                      | Meaning                                                                                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`                  | `1`. Optional.                                                                                                                                                                                                                       |
+| `tiers`                    | Required. The only tier names are `small`, `mid` and `large`. Each is a list of model references.                                                                                                                                    |
+| `tiers.small`, `tiers.mid` | Targets, in order of preference. Each reference is `provider/model`, with an optional `#variant` such as `#low`.                                                                                                                     |
+| `tiers.large`              | Never a target. It lists models that count as large when one of them is the session model. Without it, a session on a model outside the Claude family has an unknown tier, and the skill leaves every subagent on the session model. |
+| `sameProviderOnly`         | Optional. Path prefixes. In a project under one of them, only references on the session's provider are candidates. `~` is the home directory.                                                                                        |
 
 Rules the script enforces:
 

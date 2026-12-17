@@ -10,14 +10,14 @@ Always cover: **Scope**, **Done**, **Dependencies**.
 
 Then add the ones the subtask actually earns:
 
-| Add | When |
-| --- | --- |
-| Assumptions | The subtask uses a word whose meaning isn't fixed ("sync", "cache", "migrate", "support") |
-| Data & state | It reads or writes persistent state, or changes a schema |
-| Failure | It touches a boundary — network, filesystem, third party, user input |
-| Users & rollout | The change is observable by someone outside the team |
-| Reversibility | Undoing it after ship is non-trivial |
-| Ownership | Work crosses a team, repo, or service boundary |
+| Add             | When                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| Assumptions     | The subtask uses a word whose meaning isn't fixed ("sync", "cache", "migrate", "support") |
+| Data & state    | It reads or writes persistent state, or changes a schema                                  |
+| Failure         | It touches a boundary — network, filesystem, third party, user input                      |
+| Users & rollout | The change is observable by someone outside the team                                      |
+| Reversibility   | Undoing it after ship is non-trivial                                                      |
+| Ownership       | Work crosses a team, repo, or service boundary                                            |
 
 Skipping a dimension that doesn't apply is good judgement. Skipping one because the answer might be awkward is the failure mode.
 
@@ -33,7 +33,7 @@ Go **Scope → Assumptions → Dependencies → Data → Failure → Users → R
 
 The single highest-yield dimension. Most bad tasks are bad because nobody drew the edge.
 
-- What's explicitly *not* in this task, that a reasonable person might assume is?
+- What's explicitly _not_ in this task, that a reasonable person might assume is?
 - Does this cover every platform/app/surface, or one?
 - Is this the whole change, or the first slice of it?
 - If this takes three times longer than expected, what's the part you'd cut?
@@ -44,7 +44,7 @@ Find the term in the subtask title that could mean three things, and make the us
 
 - When you say "<term>", what specifically happens?
 - Is there an existing pattern in this repo for this, or is this a new one?
-- Am I right that <X> stays as it is? *(a genuine yes/no, not a rhetorical one)*
+- Am I right that <X> stays as it is? _(a genuine yes/no, not a rhetorical one)_
 - What's the thing about this you think is obvious but nobody wrote down?
 
 ### Dependencies — order and blocking
@@ -98,13 +98,13 @@ Drive toward criteria that a grep or a test run could resolve. Keep pushing unti
 
 **The rewrite pass.** Before showing the subtask, run each criterion against this:
 
-| Rejected | Accepted |
-| --- | --- |
-| Works correctly | `POST /api/jobs` returns 429 after 100 requests in 60s |
-| Is well tested | `rate_limiter_burst_test` passes |
-| Performance is acceptable | p99 on `/api/jobs` stays under 200ms |
-| Handles errors | A 503 from the upstream surfaces as a retryable error, not a crash |
-| Documentation updated | `README.md` documents the `RATE_LIMIT_WINDOW` env var |
+| Rejected                  | Accepted                                                           |
+| ------------------------- | ------------------------------------------------------------------ |
+| Works correctly           | `POST /api/jobs` returns 429 after 100 requests in 60s             |
+| Is well tested            | `rate_limiter_burst_test` passes                                   |
+| Performance is acceptable | p99 on `/api/jobs` stays under 200ms                               |
+| Handles errors            | A 503 from the upstream surfaces as a retryable error, not a crash |
+| Documentation updated     | `README.md` documents the `RATE_LIMIT_WINDOW` env var              |
 
 Do the rewrite yourself, then show it. Don't make the user catch a vague criterion — but do let them correct your rewrite.
 
