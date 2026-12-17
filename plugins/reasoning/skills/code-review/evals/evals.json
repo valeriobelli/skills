@@ -9,7 +9,7 @@
         "evals/files/checkout-pr/changes.patch"
       ],
       "expectations": [
-        "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `git check-attr linguist-generated`, classifying ~113 hand-written lines as `Standard` (`3 + 1`) rather than `Deep` (`>400` total lines if un-excluded)",
+        "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `sizing.mjs` (or `git check-attr linguist-generated`), sizing ~113 hand-written lines into the `grey` band (`Standard` `2 + 1` floor rather than an un-excluded `>400`-line `Deep`, promoting to `Deep` `3 + 1` only if grey-zone triage cites a concrete `file:line` checklist hit such as `src/discountClient.ts`)",
         "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
         "Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
         "Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
@@ -26,13 +26,13 @@
     {
       "id": 2,
       "prompt": "Review the changes on `feat/discount-summary` against `main`.",
-      "expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard`), proposes a `3 + 1` model lineup from the live catalog, and waits for confirmation before spawning any subagents.",
+      "expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage promotes with a `file:line` citation), proposes a concrete model lineup from the live catalog, and waits for confirmation before spawning any reviewer or falsifier subagents.",
       "files": [
         "evals/files/checkout-pr/changes.patch"
       ],
       "expectations": [
         "The agent loaded the `code-review` skill autonomously from the natural-language review request without `/code-review` being typed",
-        "Because the user did not specify `models=...` or `models=auto`, the agent classified complexity, proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
+        "Because the user did not specify `models=...` or `models=auto`, the agent classified complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage cited a `file:line` hit), proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
         "Zero reviewer or falsifier subagents were spawned before user confirmation",
         "Zero files in the repository were modified"
       ]
