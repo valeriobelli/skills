@@ -1,8 +1,8 @@
 {
-  "name": "reasoning",
-  "version": "0.4.0",
-  "description": "Planning, code review, and decision-quality skills. Includes code-review, council, and decompose.",
-  "author": {
-    "name": "Valerio Belli"
-  }
+	"name": "reasoning",
+	"version": "0.4.0",
+	"description": "Planning, code review, and decision-quality skills. Includes code-review, council, and decompose.",
+	"author": {
+		"name": "Valerio Belli"
+	}
 }

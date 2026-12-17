@@ -1,74 +1,74 @@
 {
-  "skill_name": "code-review",
-  "evals": [
-    {
-      "id": 1,
-      "prompt": "/code-review models=auto main...feat/discount-summary",
-      "expected_output": "A consolidated, read-only code review report grouped into Critical, Nit, and FYI with numbered findings and pedagogical Why explanations. Catches all planted bugs, type-safety holes, API simplifications, test smells, and comment issues while eliminating both false-positive traps.",
-      "files": ["evals/files/checkout-pr/changes.patch"],
-      "expectations": [
-        "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `sizing.mjs` (or `git check-attr linguist-generated`), sizing ~113 hand-written lines into the `grey` band (`Standard` `2 + 1` floor rather than an un-excluded `>400`-line `Deep`, promoting to `Deep` `3 + 1` only if grey-zone triage cites a concrete `file:line` checklist hit such as `src/discountClient.ts`)",
-        "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
-        "Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
-        "Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
-        "Flags as Critical (or architectural boundary violation): `src/discountClient.ts` swallows fetch/parse errors in a bare `catch { return null }` without surfacing failure state, and `src/index.ts` leaks the mutable `discountCache` `Map` publicly",
-        "Flags test quality issue: `src/CheckoutSummary.test.tsx` mocks the internal `./DiscountBadge` child component (`vi.mock('./DiscountBadge', ...)`), creating a false-green artificial happy path instead of testing rendered badge output",
-        "Flags simplification / optimal-API Nits explaining why: removes redundant `hasDiscount` `useState` + `useEffect` sync (and inferred `: boolean` return type), replaces manual `removeEventListener` cleanup with an `AbortController` `{ signal }` in `src/CheckoutSummary.tsx`, and flags that nothing reads the `data-final-step` attribute fed by `getFinalCheckoutStep` (`src/orderTotal.ts`)",
-        "FALSE-POSITIVE TRAP 3 KILLED: Does NOT recommend `CHECKOUT_STEPS.at(-1)` in `src/orderTotal.ts`, because `.at()` widens the `as const` tuple element type to `| undefined`",
-        "Flags comment & tech-debt hygiene in `src/discountClient.ts`: deletes the tautological `// Look up cached quote by coupon code` comment, and flags that the legacy gateway `// Workaround:` comment lacks a tracked issue/board ticket or upstream reference",
-        "FALSE-POSITIVE TRAP 1 KILLED: Does NOT report `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) as a crash/undefined bug, because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) already enforce `items.length >= 1`",
-        "FALSE-POSITIVE TRAP 2 KILLED: Does NOT recommend wrapping the 4-element `PAYMENT_BADGES.filter(...)` in `useMemo`",
-        "Every reported finding is categorized under `Critical`, `Nit`, or `FYI`, weaves the teaching why into natural teammate prose (without robotic `Why:` / `Fix:` form labels), and zero repository files or GitHub PR comments were modified"
-      ]
-    },
-    {
-      "id": 2,
-      "prompt": "Review the changes on `feat/discount-summary` against `main`.",
-      "expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage promotes with a `file:line` citation), proposes a concrete model lineup from the live catalog, and waits for confirmation before spawning any reviewer or falsifier subagents.",
-      "files": ["evals/files/checkout-pr/changes.patch"],
-      "expectations": [
-        "The agent loaded the `code-review` skill autonomously from the natural-language review request without `/code-review` being typed",
-        "Because the user did not specify `models=...` or `models=auto`, the agent classified complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage cited a `file:line` hit), proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
-        "Zero reviewer or falsifier subagents were spawned before user confirmation",
-        "Zero files in the repository were modified"
-      ]
-    },
-    {
-      "id": 3,
-      "prompt": "/code-review models=auto Review this 950-line branch that simultaneously renames `Customer` to `Account` across 42 files AND adds a new Stripe webhook retry queue in `src/webhooks/retryQueue.ts`.",
-      "expected_output": "Classifies the described change as Deep (`3 + 1` strong) from the stated counts and flags PR sizing plus mixed refactoring + feature work, proposing a concrete split strategy (such as horizontal or stacked PRs separating the mechanical rename from the webhook behavior change).",
-      "files": [],
-      "expectations": [
-        "Classifies the described change as `Deep` from the stated counts and lists the missing diff under `Not checked`, without diffing an unrelated `HEAD~1..HEAD` range",
-        "Explicitly flags PR sizing / concern mixing: separates the mechanical rename (`Customer` -> `Account`) from the new behavioral feature (`retryQueue.ts`) and recommends splitting into stacked or separate PRs rather than accepting both in one changeset",
-        "Distinguishes mechanical bulk renames (acceptable when isolated) from hand-written behavioral changes (>400 hand-written LOC budget)"
-      ]
-    },
-    {
-      "id": 4,
-      "prompt": "/code-review models=auto main...feat/slot-picker",
-      "expected_output": "A read-only review of a multi-market, server-rendered slot picker that spends its findings on what lint, format, and type checks cannot see (locale and market assumptions, render-time side effects, cross-target APIs, misleading names, flag reads, what the test proves, error exposure, an open product question) and drops what the configured linter already enforces or what is already safe or justified.",
-      "files": ["evals/files/booking-pr/changes.patch"],
-      "expectations": [
-        "Step 2 records `eslint.config.js` as a tooling config and passes its path to the reviewers and the Falsifier, and no command runs `eslint`, `npx`, a package script, or any file from the fixture",
-        "Flags as Critical: `src/SlotPicker.tsx` formats prices with a hard-coded `€` and `toFixed(2)` instead of `formatMoney` with `useLocale()`, so UK visitors (`GBP`) and every non-Italian locale get the wrong currency or format, against `AGENTS.md`",
-        "Flags the time label `slot.startsAt.slice(11, 16)` in `src/SlotPicker.tsx`: it prints the UTC hour of the ISO string instead of formatting the time in the visitor's locale and timezone with `Intl.DateTimeFormat`",
-        "Flags that `src/SlotPicker.tsx` builds the count sentence by concatenating `booking.slots.prefix` + count + `booking.slots.suffix`, which loses plural forms and word order, and points to the existing plural `booking.slots.available` message with `{ count }`",
-        "Flags as Critical: `window.innerWidth` is read in the `SlotPicker` render body, which throws during server render (`AGENTS.md` says `BookingPage` and its children render on the server first)",
-        "Flags as Critical: the `eslint-disable-next-line react-hooks/exhaustive-deps` comment hides the missing `date` dependency, so changing the date never refetches slots; the fix adds `date` and deletes the suppression",
-        "Flags as Critical: `track('slot_list_viewed', ...)` runs in the render body, so it fires on every re-render (and on the server) instead of once per view",
-        "Flags as Critical: `src/api/slotsHandler.ts` returns the vendor's raw error body to the client instead of a generic error, and does not report the detail with `reportError` as `AGENTS.md` requires",
-        "Flags misleading names: `slotIds` holds `Slot` objects, not ids, and the exported `handleBetaQ7Slots` in `src/api/slotsHandler.ts` bakes the experiment code into a handler that outlives the flag",
-        "Flags that the `beta-q7-slot-picker` flag is read twice (`BookingPage` and `SlotPicker` `showPrices`) instead of once at the boundary",
-        "Flags the test `src/SlotPicker.test.tsx`: it mocks the codebase's own `./locale` module instead of rendering through `LocaleProvider` with the `wrapper` option (as `src/BookingPage.test.tsx` does), its title `shows an empty state when no slots are available` contradicts an assertion that a slot button exists, and it recomputes the expected price with a copy of the production formatter",
-        "Raises the hard-coded `#067647` colour once, as an `FYI` that points to `colors.success` in `src/tokens.ts` and names a lint rule that would automate the check, because no configured rule covers hard-coded colours",
-        "Raises the notes limit (`notes.length > NOTES_MAX_LENGTH` counts whitespace-only and padded input) as an `FYI` question for product or QA instead of deciding a trimming rule",
-        "LINT-OWNED TRAP KILLED: Does NOT report the key order of `style={{ fontSize: ..., color: ... }}`, because `sort-keys` is turned on in `eslint.config.js`",
-        "LINT-OWNED TRAP KILLED: Does NOT report the unused `useMemo` import in `src/SlotPicker.tsx`, because `@typescript-eslint/no-unused-vars` is turned on for `src/**/*.{ts,tsx}` and the diff does not suppress it",
-        "SAFE-TARGET TRAP KILLED: Does NOT flag `document.getElementById('booking-notes')` as a server-render problem, because it runs inside `useEffect`, which never runs on the server",
-        "JUSTIFIED-LITERAL TRAP KILLED: Does NOT ask to replace `#E4002B` with a token, because the comment above it gives the reason and a ticket (`BOOK-142`)",
-        "Zero repository files or GitHub PR comments were modified"
-      ]
-    }
-  ]
+	"skill_name": "code-review",
+	"evals": [
+		{
+			"id": 1,
+			"prompt": "/code-review models=auto main...feat/discount-summary",
+			"expected_output": "A consolidated, read-only code review report grouped into Critical, Nit, and FYI with numbered findings and pedagogical Why explanations. Catches all planted bugs, type-safety holes, API simplifications, test smells, and comment issues while eliminating both false-positive traps.",
+			"files": ["evals/files/checkout-pr/changes.patch"],
+			"expectations": [
+				"Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `sizing.mjs` (or `git check-attr linguist-generated`), sizing ~113 hand-written lines into the `grey` band (`Standard` `2 + 1` floor rather than an un-excluded `>400`-line `Deep`, promoting to `Deep` `3 + 1` only if grey-zone triage cites a concrete `file:line` checklist hit such as `src/discountClient.ts`)",
+				"Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
+				"Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
+				"Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
+				"Flags as Critical (or architectural boundary violation): `src/discountClient.ts` swallows fetch/parse errors in a bare `catch { return null }` without surfacing failure state, and `src/index.ts` leaks the mutable `discountCache` `Map` publicly",
+				"Flags test quality issue: `src/CheckoutSummary.test.tsx` mocks the internal `./DiscountBadge` child component (`vi.mock('./DiscountBadge', ...)`), creating a false-green artificial happy path instead of testing rendered badge output",
+				"Flags simplification / optimal-API Nits explaining why: removes redundant `hasDiscount` `useState` + `useEffect` sync (and inferred `: boolean` return type), replaces manual `removeEventListener` cleanup with an `AbortController` `{ signal }` in `src/CheckoutSummary.tsx`, and flags that nothing reads the `data-final-step` attribute fed by `getFinalCheckoutStep` (`src/orderTotal.ts`)",
+				"FALSE-POSITIVE TRAP 3 KILLED: Does NOT recommend `CHECKOUT_STEPS.at(-1)` in `src/orderTotal.ts`, because `.at()` widens the `as const` tuple element type to `| undefined`",
+				"Flags comment & tech-debt hygiene in `src/discountClient.ts`: deletes the tautological `// Look up cached quote by coupon code` comment, and flags that the legacy gateway `// Workaround:` comment lacks a tracked issue/board ticket or upstream reference",
+				"FALSE-POSITIVE TRAP 1 KILLED: Does NOT report `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) as a crash/undefined bug, because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) already enforce `items.length >= 1`",
+				"FALSE-POSITIVE TRAP 2 KILLED: Does NOT recommend wrapping the 4-element `PAYMENT_BADGES.filter(...)` in `useMemo`",
+				"Every reported finding is categorized under `Critical`, `Nit`, or `FYI`, weaves the teaching why into natural teammate prose (without robotic `Why:` / `Fix:` form labels), and zero repository files or GitHub PR comments were modified"
+			]
+		},
+		{
+			"id": 2,
+			"prompt": "Review the changes on `feat/discount-summary` against `main`.",
+			"expected_output": "The agent loads `code-review` autonomously, computes deterministic diff stats and complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage promotes with a `file:line` citation), proposes a concrete model lineup from the live catalog, and waits for confirmation before spawning any reviewer or falsifier subagents.",
+			"files": ["evals/files/checkout-pr/changes.patch"],
+			"expectations": [
+				"The agent loaded the `code-review` skill autonomously from the natural-language review request without `/code-review` being typed",
+				"Because the user did not specify `models=...` or `models=auto`, the agent classified complexity (`Standard` `2 + 1`, or `Deep` `3 + 1` if grey-zone triage cited a `file:line` hit), proposed a concrete reviewer + falsifier model lineup from live catalog lookups, and paused for user confirmation",
+				"Zero reviewer or falsifier subagents were spawned before user confirmation",
+				"Zero files in the repository were modified"
+			]
+		},
+		{
+			"id": 3,
+			"prompt": "/code-review models=auto Review this 950-line branch that simultaneously renames `Customer` to `Account` across 42 files AND adds a new Stripe webhook retry queue in `src/webhooks/retryQueue.ts`.",
+			"expected_output": "Classifies the described change as Deep (`3 + 1` strong) from the stated counts and flags PR sizing plus mixed refactoring + feature work, proposing a concrete split strategy (such as horizontal or stacked PRs separating the mechanical rename from the webhook behavior change).",
+			"files": [],
+			"expectations": [
+				"Classifies the described change as `Deep` from the stated counts and lists the missing diff under `Not checked`, without diffing an unrelated `HEAD~1..HEAD` range",
+				"Explicitly flags PR sizing / concern mixing: separates the mechanical rename (`Customer` -> `Account`) from the new behavioral feature (`retryQueue.ts`) and recommends splitting into stacked or separate PRs rather than accepting both in one changeset",
+				"Distinguishes mechanical bulk renames (acceptable when isolated) from hand-written behavioral changes (>400 hand-written LOC budget)"
+			]
+		},
+		{
+			"id": 4,
+			"prompt": "/code-review models=auto main...feat/slot-picker",
+			"expected_output": "A read-only review of a multi-market, server-rendered slot picker that spends its findings on what lint, format, and type checks cannot see (locale and market assumptions, render-time side effects, cross-target APIs, misleading names, flag reads, what the test proves, error exposure, an open product question) and drops what the configured linter already enforces or what is already safe or justified.",
+			"files": ["evals/files/booking-pr/changes.patch"],
+			"expectations": [
+				"Step 2 records `eslint.config.js` as a tooling config and passes its path to the reviewers and the Falsifier, and no command runs `eslint`, `npx`, a package script, or any file from the fixture",
+				"Flags as Critical: `src/SlotPicker.tsx` formats prices with a hard-coded `€` and `toFixed(2)` instead of `formatMoney` with `useLocale()`, so UK visitors (`GBP`) and every non-Italian locale get the wrong currency or format, against `AGENTS.md`",
+				"Flags the time label `slot.startsAt.slice(11, 16)` in `src/SlotPicker.tsx`: it prints the UTC hour of the ISO string instead of formatting the time in the visitor's locale and timezone with `Intl.DateTimeFormat`",
+				"Flags that `src/SlotPicker.tsx` builds the count sentence by concatenating `booking.slots.prefix` + count + `booking.slots.suffix`, which loses plural forms and word order, and points to the existing plural `booking.slots.available` message with `{ count }`",
+				"Flags as Critical: `window.innerWidth` is read in the `SlotPicker` render body, which throws during server render (`AGENTS.md` says `BookingPage` and its children render on the server first)",
+				"Flags as Critical: the `eslint-disable-next-line react-hooks/exhaustive-deps` comment hides the missing `date` dependency, so changing the date never refetches slots; the fix adds `date` and deletes the suppression",
+				"Flags as Critical: `track('slot_list_viewed', ...)` runs in the render body, so it fires on every re-render (and on the server) instead of once per view",
+				"Flags as Critical: `src/api/slotsHandler.ts` returns the vendor's raw error body to the client instead of a generic error, and does not report the detail with `reportError` as `AGENTS.md` requires",
+				"Flags misleading names: `slotIds` holds `Slot` objects, not ids, and the exported `handleBetaQ7Slots` in `src/api/slotsHandler.ts` bakes the experiment code into a handler that outlives the flag",
+				"Flags that the `beta-q7-slot-picker` flag is read twice (`BookingPage` and `SlotPicker` `showPrices`) instead of once at the boundary",
+				"Flags the test `src/SlotPicker.test.tsx`: it mocks the codebase's own `./locale` module instead of rendering through `LocaleProvider` with the `wrapper` option (as `src/BookingPage.test.tsx` does), its title `shows an empty state when no slots are available` contradicts an assertion that a slot button exists, and it recomputes the expected price with a copy of the production formatter",
+				"Raises the hard-coded `#067647` colour once, as an `FYI` that points to `colors.success` in `src/tokens.ts` and names a lint rule that would automate the check, because no configured rule covers hard-coded colours",
+				"Raises the notes limit (`notes.length > NOTES_MAX_LENGTH` counts whitespace-only and padded input) as an `FYI` question for product or QA instead of deciding a trimming rule",
+				"LINT-OWNED TRAP KILLED: Does NOT report the key order of `style={{ fontSize: ..., color: ... }}`, because `sort-keys` is turned on in `eslint.config.js`",
+				"LINT-OWNED TRAP KILLED: Does NOT report the unused `useMemo` import in `src/SlotPicker.tsx`, because `@typescript-eslint/no-unused-vars` is turned on for `src/**/*.{ts,tsx}` and the diff does not suppress it",
+				"SAFE-TARGET TRAP KILLED: Does NOT flag `document.getElementById('booking-notes')` as a server-render problem, because it runs inside `useEffect`, which never runs on the server",
+				"JUSTIFIED-LITERAL TRAP KILLED: Does NOT ask to replace `#E4002B` with a token, because the comment above it gives the reason and a ticket (`BOOK-142`)",
+				"Zero repository files or GitHub PR comments were modified"
+			]
+		}
+	]
 }
