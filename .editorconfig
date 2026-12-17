@@ -1,0 +1,17 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+indent_size = 2
+
+# YAML forbids tabs for indentation, and Markdown counts a tab as 4 columns, which shifts list and code-block nesting.
+[*.{yml,yaml,md}]
+indent_style = space
+
+# Fixtures mirror the repositories the evals simulate; oxfmt and oxlint skip them.
+[plugins/*/skills/*/evals/files/**]
+indent_style = space
