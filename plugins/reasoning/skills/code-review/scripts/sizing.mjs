@@ -11,6 +11,11 @@ import { parseArgs } from "node:util";
 const MAX_BUFFER = 64 * 1024 * 1024;
 const MAX_FANOUT_SYMBOLS = 15;
 const FANOUT_CALLER_THRESHOLD = 8;
+// Keeps each `git diff` argv well under OS ARG_MAX limits.
+const PATHSPEC_CHUNK_SIZE = 200;
+
+// User config (diff.external, textconv, color, noprefix/mnemonicPrefix/srcPrefix) must not alter the parsed output.
+const DIFF_SAFE_ARGS = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
 
 const LOCKFILES = new Set([
   "pnpm-lock.yaml",
@@ -56,6 +61,7 @@ const CLEAN_GIT_ENV = (() => {
     "GIT_PREFIX",
     "GIT_SHALLOW_FILE",
     "GIT_COMMON_DIR",
+    "GIT_EXTERNAL_DIFF",
   ]) {
     delete copy[key];
   }
@@ -110,7 +116,17 @@ function git(work, args, { input, allowStatuses } = {}) {
   try {
     return execFileSync(
       "git",
-      ["-C", work, "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=false", ...args],
+      [
+        "-C",
+        work,
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.quotepath=false",
+        ...args,
+      ],
       {
         encoding: "utf8",
         env: CLEAN_GIT_ENV,
@@ -136,6 +152,7 @@ function gitGrepFiles(work, symbol, headCommit) {
       "-z",
       "-l",
       "-w",
+      "-F",
       ...(headCommit ? [] : ["--untracked"]),
       "-e",
       symbol,
@@ -161,7 +178,23 @@ function isLockOrSnapshot(relPath) {
   );
 }
 
+// Prompt files steer agent behaviour, so a rewrite of one is a behaviour change, not a docs edit.
+function isAgentInstructionFile(relPath) {
+  const base = posix.basename(relPath);
+  return (
+    base === "SKILL.md" ||
+    AGENT_RULE_NAMES.has(base) ||
+    /(^|\/)skills\/[^/]+\/.+\.md$/i.test(relPath)
+  );
+}
+
+// JS/TS tooling configs run code and can switch rules off, so they size as prod.
+function isExecutableConfig(relPath) {
+  return /\.[cm]?[jt]s$/i.test(relPath);
+}
+
 function isDocsConfigFile(relPath) {
+  if (isAgentInstructionFile(relPath) || isExecutableConfig(relPath)) return false;
   const base = posix.basename(relPath);
   return (
     /\.(md|mdx|txt)$/i.test(base) ||
@@ -213,19 +246,9 @@ function parseJsonc(text) {
       /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
       (match) => (match.startsWith('"') ? match : ""),
     );
-    const tokens = noComments.match(/"(?:\\.|[^"\\])*"|[^"]+/g) ?? [];
-    let cleaned = "";
-    for (let i = 0; i < tokens.length; i += 1) {
-      const tok = tokens[i];
-      if (tok.startsWith('"')) {
-        cleaned += tok;
-      } else {
-        const nextNonSpace = tokens.slice(i + 1).join("").match(/^\s*([}\]])/);
-        cleaned += nextNonSpace
-          ? tok.replace(/,(\s*[}\]])/g, "$1").replace(/,\s*$/, "")
-          : tok.replace(/,(\s*[}\]])/g, "$1");
-      }
-    }
+    const cleaned = noComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (match) =>
+      match.startsWith('"') ? match : "",
+    );
     try {
       return JSON.parse(cleaned);
     } catch {
@@ -376,10 +399,17 @@ function parseUnifiedHunks(diffText) {
   return hunks;
 }
 
+// Resolves symlinks and returns the real path only when it stays inside `work`.
+function realPathInside(work, relPath) {
+  const real = realPath(resolve(work, relPath));
+  return isUnder(work, real) ? real : null;
+}
+
 function readTreeFile(work, relPath, headCommit, useWorkingTree) {
   if (useWorkingTree) {
     try {
-      return readFileSync(resolve(work, relPath), "utf8");
+      const real = realPathInside(work, relPath);
+      return real ? readFileSync(real, "utf8") : null;
     } catch {
       return null;
     }
@@ -470,6 +500,7 @@ function discoverContextFiles(work, changedPaths, headCommit, useWorkingTree) {
     }
   }
 
+  const skippedExtends = new Set();
   const visited = new Set();
   while (extendedQueue.length > 0) {
     const configRel = extendedQueue.pop();
@@ -495,23 +526,34 @@ function discoverContextFiles(work, changedPaths, headCommit, useWorkingTree) {
 
     const baseDir = posix.dirname(configRel) === "." ? "" : posix.dirname(configRel);
     for (const spec of specs) {
-      if (typeof spec !== "string" || !spec.startsWith(".")) continue;
+      if (typeof spec !== "string") continue;
+      if (!spec.startsWith(".")) {
+        skippedExtends.add(`${configRel}: ${spec}`);
+        continue;
+      }
       const joined = posix.normalize(baseDir ? `${baseDir}/${spec}` : spec);
-      if (joined === ".." || joined.startsWith("../") || isAbsolute(joined)) continue;
+      if (joined === ".." || joined.startsWith("../") || isAbsolute(joined)) {
+        skippedExtends.add(`${configRel}: ${spec}`);
+        continue;
+      }
+      let found = false;
       for (const candidate of [joined, `${joined}.json`, `${joined}/tsconfig.json`]) {
         const normalizedCandidate = posix.normalize(candidate);
         if (fileExistsInTree(normalizedCandidate)) {
           toolingConfigs.add(normalizedCandidate);
           extendedQueue.push(normalizedCandidate);
+          found = true;
           break;
         }
       }
+      if (!found) skippedExtends.add(`${configRel}: ${spec}`);
     }
   }
 
   return {
     agentRuleFiles: [...agentRuleFiles].sort(),
     toolingConfigs: [...toolingConfigs].sort(),
+    skippedExtends: [...skippedExtends].sort(),
   };
 }
 
@@ -588,7 +630,13 @@ function extractLineExports(line, into) {
       const cleaned = raw.replace(/^\s*type\s+/, "").trim();
       if (!cleaned) continue;
       const exported = cleaned.split(/\s+as\s+/).pop()?.trim();
-      if (exported && /^[A-Za-z_$][\w$]*$/.test(exported) && exported.length >= 3) {
+      // `default` would grep-match every default export and `switch` default in the repo.
+      if (
+        exported &&
+        exported !== "default" &&
+        /^[A-Za-z_$][\w$]*$/.test(exported) &&
+        exported.length >= 3
+      ) {
         into.add(exported);
       }
     }
@@ -596,9 +644,11 @@ function extractLineExports(line, into) {
 }
 
 function countBraces(line) {
-  const stripped = line
-    .replace(/\/\/.*$/, "")
-    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, "");
+  // One alternation so a `//` inside a string literal is consumed as part of the string.
+  const stripped = line.replace(
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/.*$/g,
+    "",
+  );
   let delta = 0;
   for (const ch of stripped) {
     if (ch === "{") delta += 1;
@@ -696,14 +746,21 @@ function main() {
     baseCommit = git(work, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
   }
 
-  const currentHead = git(work, ["rev-parse", "--verify", "HEAD^{commit}"], {
-    allowStatuses: [128],
-  })?.trim();
-  const useWorkingTree = headCommit === null || headCommit === currentHead;
+  // Committed ranges read git objects only, so working-tree edits and symlinks never leak in.
+  const useWorkingTree = headCommit === null;
 
   const diffTarget = range ?? "HEAD";
-  const numstatOut = git(work, ["diff", "--numstat", "-z", "-M", "-C", diffTarget, "--"]);
-  const nameStatusOut = git(work, ["diff", "--name-status", "-z", "-M", "-C", diffTarget, "--"]);
+  const numstatOut = git(work, ["diff", ...DIFF_SAFE_ARGS, "--numstat", "-z", "-M", "-C", diffTarget, "--"]);
+  const nameStatusOut = git(work, [
+    "diff",
+    ...DIFF_SAFE_ARGS,
+    "--name-status",
+    "-z",
+    "-M",
+    "-C",
+    diffTarget,
+    "--",
+  ]);
   const entries = parseDiffStats(numstatOut, nameStatusOut);
 
   if (range === undefined) {
@@ -715,9 +772,9 @@ function main() {
       if (seen.has(relPath)) continue;
       let buf;
       try {
-        const abs = resolve(work, relPath);
-        if (!statSync(abs).isFile()) continue;
-        buf = readFileSync(abs);
+        const real = realPathInside(work, relPath);
+        if (!real || !statSync(real).isFile()) continue;
+        buf = readFileSync(real);
       } catch {
         continue;
       }
@@ -788,13 +845,23 @@ function main() {
 
   const handWrittenLoc = prodLoc + testLoc + docsConfigLoc;
 
-  const allHunks =
-    prodEntries.some((e) => !e.untracked)
-      ? parseUnifiedHunks(git(work, ["diff", "-U0", "-M", "-C", diffTarget, "--"]))
-      : [];
-  const prodHunks = allHunks.filter((h) => prodByPath.has(h.file));
+  // Limit the patch to prod code paths so huge generated/lockfile diffs never hit maxBuffer.
+  // Each chunk keeps a rename/copy source next to its target so `-M -C` still pairs them.
+  const isProse = (e) => /\.mdx?$/i.test(e.path);
+  const codeEntries = prodEntries.filter((e) => !e.untracked && !isProse(e));
+  const prodHunks = [];
+  for (let i = 0; i < codeEntries.length; i += PATHSPEC_CHUNK_SIZE) {
+    const pathspecs = codeEntries
+      .slice(i, i + PATHSPEC_CHUNK_SIZE)
+      .flatMap((e) => (e.oldPath ? [e.oldPath, e.path] : [e.path]))
+      .map((p) => `:(literal)${p}`);
+    const chunk = parseUnifiedHunks(
+      git(work, ["diff", ...DIFF_SAFE_ARGS, "-U0", "-M", "-C", diffTarget, "--", ...pathspecs]),
+    );
+    prodHunks.push(...chunk.filter((h) => prodByPath.has(h.file)));
+  }
   for (const entry of prodEntries) {
-    if (entry.untracked && entry.untrackedLines?.length) {
+    if (entry.untracked && !isProse(entry) && entry.untrackedLines?.length) {
       prodHunks.push({
         file: entry.path,
         oldCount: 0,
@@ -832,9 +899,13 @@ function main() {
   // Risk signals on hand-written prod changes.
   const riskSignals = [];
 
+  // A move out of a sensitive directory can stop the moved code from running, so check both sides.
   for (const entry of prodEntries) {
-    if (isSensitiveProdPath(entry.path)) {
-      riskSignals.push({ kind: "sensitive_path", detail: entry.path });
+    for (const p of [entry.oldPath, entry.path]) {
+      if (p && isSensitiveProdPath(p)) {
+        riskSignals.push({ kind: "sensitive_path", detail: p });
+        break;
+      }
     }
   }
 
@@ -850,7 +921,7 @@ function main() {
     for (const line of hunk.removed) extractLineExports(line, perHunk);
     for (const line of hunk.added) extractLineExports(line, perHunk);
 
-    if (hunk.oldCount > 0 && hunk.newStart > 0) {
+    if (hunk.newStart > 0) {
       let lines = fileLinesCache.get(hunk.file);
       if (lines === undefined) {
         const content = readTreeFile(work, hunk.file, headCommit, useWorkingTree);
@@ -902,7 +973,7 @@ function main() {
     }
   }
 
-  const { agentRuleFiles, toolingConfigs } = discoverContextFiles(
+  const { agentRuleFiles, toolingConfigs, skippedExtends } = discoverContextFiles(
     work,
     entries.map((e) => e.path),
     headCommit,
@@ -928,7 +999,7 @@ function main() {
     riskSignals.length === 0 &&
     (prodLoc === 0 ||
       prodLoc < 60 ||
-      (mechanicalRatio >= 0.75 && (repeatedHunkCount >= 3 || hasPureRenameOrCopy)))
+      mechanicalRatio >= 0.75)
   ) {
     band = "light";
     if (prodLoc === 0) {
@@ -968,6 +1039,7 @@ function main() {
         riskSignals,
         agentRuleFiles,
         toolingConfigs,
+        skippedExtends,
       },
       null,
       2,

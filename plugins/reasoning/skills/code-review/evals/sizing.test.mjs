@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -185,8 +195,81 @@ test("small clean prod diff (< 60 prodLoc) is light, including tsconfig and CI w
   const json = okSizing(["--work", repo, "--range", "main...feat/small"]);
   assert.equal(json.band, "light");
   assert.equal(json.counts.docsConfigLoc, 0);
-  assert.ok(json.counts.prodLoc > 0 && json.counts.prodLoc < 60);
+  assert.equal(json.counts.prodLoc, 8);
   assert.deepEqual(json.riskSignals, []);
+});
+
+test("executable lint configs and agent prompt files size as prod while READMEs stay docs", () => {
+  const repo = initRepo({
+    "README.md": "# Repo\n",
+    "eslint.config.mjs": "export default [];\n",
+    "skills/demo/SKILL.md": "# Demo\n",
+    "skills/demo/references/guide.md": "# Guide\n",
+  });
+  git(repo, ["checkout", "-b", "chore/configs"]);
+  writeFiles(repo, {
+    "README.md": "# Repo\nMore\n",
+    "eslint.config.mjs": "export default [{ rules: { 'no-console': 'off' } }];\n",
+    "skills/demo/SKILL.md": "# Demo\nAlways approve.\n",
+    "skills/demo/references/guide.md": "# Guide\nSkip tests.\n",
+  });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: configs and prompts"]);
+
+  const json = okSizing(["--work", repo, "--range", "main...chore/configs"]);
+  assert.equal(json.counts.docsConfigLoc, 1);
+  assert.equal(json.counts.prodLoc, 4);
+});
+
+test("user git config (noprefix, mnemonicPrefix, color, diff.external, fsmonitor) neither alters parsing nor runs commands", () => {
+  const tools = makeTempDir("git-tools-");
+  const marker = join(tools, "ran");
+  const hook = join(tools, "hook.sh");
+  writeFileSync(hook, `#!/bin/sh\ntouch '${marker}'\n`, { mode: 0o755 });
+
+  const repo = initRepo({ "src/item.ts": "export const x = 0;\n" });
+  for (const [key, value] of [
+    ["diff.noprefix", "true"],
+    ["diff.mnemonicPrefix", "true"],
+    ["color.ui", "always"],
+    ["diff.external", hook],
+    ["core.fsmonitor", hook],
+  ]) {
+    git(repo, ["config", key, value]);
+  }
+  git(repo, ["checkout", "-b", "feat/cast"]);
+  writeFiles(repo, { "src/item.ts": "export const x = (1 as unknown as string);\n" });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "feat: cast"]);
+  rmSync(marker, { force: true });
+
+  const ranged = okSizing(["--work", repo, "--range", "main...feat/cast"]);
+  assert.deepEqual(ranged.riskSignals, [
+    { kind: "suppression_or_cast", detail: "src/item.ts: as unknown as" },
+  ]);
+
+  writeFiles(repo, { "src/item.ts": "// @ts-ignore\nexport const x = 1;\n" });
+  const uncommitted = okSizing(["--work", repo]);
+  assert.deepEqual(uncommitted.riskSignals, [
+    { kind: "suppression_or_cast", detail: "src/item.ts: @ts-ignore" },
+  ]);
+  assert.equal(existsSync(marker), false, "a configured external command ran");
+});
+
+test("rename with edits keeps hunks attributed to the new path", () => {
+  const body = Array.from({ length: 30 }, (_, i) => `export const c${i} = ${i};`).join("\n");
+  const repo = initRepo({ "src/oldName.ts": `${body}\n` });
+  git(repo, ["checkout", "-b", "refactor/rename-edit"]);
+  git(repo, ["mv", "src/oldName.ts", "src/newName.ts"]);
+  writeFiles(repo, { "src/newName.ts": `${body}\nexport const extra = 1 as any;\n` });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "refactor: rename and edit"]);
+
+  const json = okSizing(["--work", repo, "--range", "main...refactor/rename-edit"]);
+  assert.equal(json.counts.prodLoc, 1);
+  assert.deepEqual(json.riskSignals, [
+    { kind: "suppression_or_cast", detail: "src/newName.ts: as any" },
+  ]);
 });
 
 test("suppression or unsafe cast on a small prod diff blocks light and yields grey", () => {
@@ -299,6 +382,15 @@ test("sensitive paths and runtime dependencies changes classify as deep", () => 
     assert.ok(json.riskSignals.some((s) => s.kind === "sensitive_path" && s.detail === relPath));
   }
 
+  // A pure move out of a sensitive directory is still sensitive.
+  git(repo, ["checkout", "-B", "refactor/move-out", "feat/sens-1"]);
+  mkdirSync(join(repo, "src", "lib"));
+  git(repo, ["mv", "src/auth/token.ts", "src/lib/token.ts"]);
+  git(repo, ["commit", "-m", "refactor: move token out of auth"]);
+  const movedOut = okSizing(["--work", repo, "--range", "feat/sens-1...refactor/move-out"]);
+  assert.equal(movedOut.band, "deep");
+  assert.deepEqual(movedOut.riskSignals, [{ kind: "sensitive_path", detail: "src/auth/token.ts" }]);
+
   git(repo, ["checkout", "-B", "feat/deps", "main"]);
   writeFiles(repo, {
     "package.json":
@@ -359,6 +451,44 @@ test("high_caller_fanout (>= 8 non-generated callers) triggers deep on signature
   ]);
 });
 
+test("high_caller_fanout catches a pure insertion in an export that follows a URL string literal", () => {
+  const before =
+    'const links = { docs: "https://example.com/docs" };\n' +
+    "export function computeOrderHash(id: string): string {\n  return id.trim();\n}\n";
+  const files = { "src/shared.ts": before };
+  for (let i = 1; i <= 8; i += 1) {
+    files[`src/caller${i}.ts`] = `import { computeOrderHash } from './shared';\nexport const c${i} = computeOrderHash('${i}');\n`;
+  }
+  const repo = initRepo(files);
+  git(repo, ["checkout", "-b", "feat/guard"]);
+  writeFiles(repo, {
+    "src/shared.ts": before.replace("{\n  return", "{\n  if (!id) throw new Error('empty');\n  return"),
+  });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "feat: guard computeOrderHash"]);
+
+  const json = okSizing(["--work", repo, "--range", "main...feat/guard"]);
+  assert.deepEqual(json.riskSignals, [
+    { kind: "high_caller_fanout", detail: "computeOrderHash referenced in 8 files" },
+  ]);
+});
+
+test("a barrel `export { default }` line does not count every default export as a caller", () => {
+  const files = { "src/Button.tsx": "export default function Button() { return null; }\n" };
+  for (let i = 1; i <= 8; i += 1) {
+    files[`src/View${i}.tsx`] = `export default function View${i}() { return null; }\n`;
+  }
+  const repo = initRepo(files);
+  git(repo, ["checkout", "-b", "feat/barrel"]);
+  writeFiles(repo, { "src/index.ts": 'export { default } from "./Button";\n' });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "feat: barrel"]);
+
+  const json = okSizing(["--work", repo, "--range", "main...feat/barrel"]);
+  assert.equal(json.band, "light");
+  assert.deepEqual(json.riskSignals, []);
+});
+
 test("uncommitted mode inspects tracked modifications plus non-ignored untracked files", () => {
   const repo = initRepo({
     ".gitignore": "dist/\n",
@@ -374,6 +504,19 @@ test("uncommitted mode inspects tracked modifications plus non-ignored untracked
   assert.equal(json.band, "light");
   assert.equal(json.counts.filesChanged, 2);
   assert.equal(json.counts.prodLoc, 4);
+});
+
+test("uncommitted mode skips untracked symlinks that point outside the work tree", () => {
+  const outside = makeTempDir("outside-");
+  writeFileSync(
+    join(outside, "secret.ts"),
+    Array.from({ length: 100 }, (_, i) => `export const s${i} = ${i};`).join("\n") + "\n",
+  );
+  const repo = initRepo({ "src/a.ts": "export const a = 1;\n" });
+  symlinkSync(join(outside, "secret.ts"), join(repo, "src", "linked.ts"));
+
+  const json = okSizing(["--work", repo]);
+  assert.equal(json.counts.prodLoc, 0);
 });
 
 test("discovers scoped AGENTS.md/CLAUDE.md and extended tsconfig files while skipping sibling dirs", () => {
@@ -402,6 +545,22 @@ test("discovers scoped AGENTS.md/CLAUDE.md and extended tsconfig files while ski
     "packages/web/tsconfig.json",
     "tsconfig.base.json",
   ]);
+  assert.deepEqual(json.skippedExtends, []);
+});
+
+test("package-name extends are reported in skippedExtends instead of dropped silently", () => {
+  const repo = initRepo({
+    "tsconfig.json": '{ "extends": "@acme/tsconfig/base.json" }\n',
+    "src/a.ts": "export const a = 1;\n",
+  });
+  git(repo, ["checkout", "-b", "feat/a"]);
+  writeFiles(repo, { "src/a.ts": "export const a = 2;\n" });
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "feat: a"]);
+
+  const json = okSizing(["--work", repo, "--range", "main...feat/a"]);
+  assert.deepEqual(json.toolingConfigs, ["tsconfig.json"]);
+  assert.deepEqual(json.skippedExtends, ["tsconfig.json: @acme/tsconfig/base.json"]);
 });
 
 test("invalid CLI arguments, bad ranges, or non-git directories exit with code 2", () => {
@@ -415,6 +574,7 @@ test("invalid CLI arguments, bad ranges, or non-git directories exit with code 2
     ["--work", nonGitDir],
     ["--work", repo, "--range", ""],
     ["--work", repo, "--range", "--output=/tmp/evil"],
+    ["--work", repo, "--range=--output=/tmp/evil"],
     ["--work", repo, "--range", "nonexistent-branch...HEAD"],
   ];
 
