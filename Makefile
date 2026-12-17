@@ -1,13 +1,18 @@
-.PHONY: sync check validate test
+.PHONY: install check test validate
 
-prepare-repo:
-	git config set core.hooksPath .githooks
+# Installs the dev tools; pnpm's prepare script then installs the lefthook git hooks.
+install:
+	pnpm install
+
+check:
+	pnpm run format:check
+	pnpm run lint
 
 # Unit tests for helper scripts bundled with skills. Node expands the glob, not the shell.
 test:
 	node --test "plugins/**/evals/*.test.mjs"
 
-# Full pre-commit gate: script unit tests, then Claude + skill schema validation.
+# Full pre-push gate: format, lint, script unit tests, then Claude + skill schema validation.
 validate: check test
 	claude plugin validate .
 	npx skills@1.5.22 add . --list
