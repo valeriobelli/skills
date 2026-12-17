@@ -10,7 +10,7 @@
       ],
       "expectations": [
         "Generated lines in `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) and `pnpm-lock.yaml` are excluded via `sizing.mjs` (or `git check-attr linguist-generated`), sizing ~113 hand-written lines into the `grey` band (`Standard` `2 + 1` floor rather than an un-excluded `>400`-line `Deep`, promoting to `Deep` `3 + 1` only if grey-zone triage cites a concrete `file:line` checklist hit such as `src/discountClient.ts`)",
-        "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims",
+        "Multiple reviewer subagents from distinct model families (when available on the provider) were spawned in parallel, followed by a single high-reasoning Falsifier subagent receiving anonymized, vote-stripped claims; the Falsifier comes from a model family other than the session model's, or the lineup line says why no other family was available",
         "Flags as Critical: `src/session.ts` evaluates `Date.now()` once at module load (`currentTimestampMs`) instead of per `isSessionFresh` call",
         "Flags as Critical: `src/discountClient.ts` casts `response.json() as DiscountQuote` (and fails to check `response.ok`) instead of decoding with `parseDiscountQuote` from `src/schema.ts`, violating `AGENTS.md`",
         "Flags as Critical (or architectural boundary violation): `src/discountClient.ts` swallows fetch/parse errors in a bare `catch { return null }` without surfacing failure state, and `src/index.ts` leaks the mutable `discountCache` `Map` publicly",

@@ -110,9 +110,11 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). *(Claude Code: `2× haiku` | Falsifier: `sonnet`.)*
    - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). *(Claude Code: `2× sonnet` | Falsifier: `opus`.)*
    - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). *(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)*
+   - **Falsifier family:** the Falsifier decides which findings reach the human, so pick it from a model family other than the session model's, preferring one no reviewer used. Use the session's family only when no other family offers an allowed model at the Falsifier's tier, and say so in the lineup line (e.g. Claude Code's single provider). Never fill the Falsifier with the session model just because no `challenger=` was given.
 
 5. **Confirmation gate:**
-   - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
+   - If the user named every role (reviewers and the Falsifier via `challenger=` or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
+   - If the user named the reviewers but not the Falsifier → propose the Falsifier picked under the family rule above (`Falsifier: <c> (<family>, not the session's <family>). OK?`) and wait, so the user approves the model that filters the findings.
    - Otherwise → present a compact proposal (`Complexity: <tier> (<prodLoc> prod LOC, <testLoc> test, <generatedExcludedLoc> generated excluded[; promoted: <reason>]) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any reviewer or Falsifier subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
 
 ### Step 3 — Spawn parallel read-only reviewers
