@@ -71,7 +71,7 @@ Resolve `<target>` (if omitted: review uncommitted changes when `INITIAL_STATUS`
   4. Set `DIFF_CMD="git -C \"$WORK\" diff $BASE_SHA...$HEAD_SHA"` and `UNTRACKED_FILES=""`.
 - **Uncommitted diff:**
   1. Set `WORK="$ORIG_DIR"`, `WORK_IS_TEMP=0`, `DIFF_CMD="git -C \"$WORK\" diff HEAD"`, and `UNTRACKED_FILES="$(git -C "$WORK" ls-files --others --exclude-standard)"`.
-- **Described change (prose only, no resolvable ref or diff):** skip Step 1 isolation and the `--numstat` count, size the change from the counts the user stated, say so under `Not checked`, and give PR-level sizing/splitting guidance only (no line-level findings). Never fall back to diffing an unrelated `HEAD~1..HEAD`.
+- **Described change (prose only, no resolvable ref or diff):** skip Step 1 isolation and `sizing.mjs`, size the change from the counts the user stated, say so under `Not checked`, and give PR-level sizing/splitting guidance only (no line-level findings). Never fall back to diffing an unrelated `HEAD~1..HEAD`.
 
 **Shell state does not persist between tool calls** (e.g. Claude Code's Bash tool starts a fresh process each call). After resolving the target, print `ORIG_DIR`, `INITIAL_STATUS`, `WORK`, `WORK_IS_TEMP`, `BASE_SHA`, `HEAD_SHA`, and `DIFF_CMD` once, and substitute those literal values into every later command instead of relying on the variables.
 
@@ -81,30 +81,43 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
 
 ### Step 2 — Gather deterministic facts & resolve the model lineup
 
-In `$WORK`, collect four deterministic inputs yourself (do not spawn a subagent for this):
+1. **Run `scripts/sizing.mjs` from `$ORIG_DIR`:** use the full path to `scripts/sizing.mjs` in this skill's base directory (`${CLAUDE_SKILL_DIR}/scripts/sizing.mjs` in Claude Code, or the base directory reported when loading this skill). Pass `--work "$WORK"` plus `--range "$BASE_SHA...$HEAD_SHA"` for a PR, branch, or commit range, or omit `--range` for an uncommitted diff:
+   ```bash
+   node <skill-dir>/scripts/sizing.mjs --work "$WORK" [--range "$BASE_SHA...$HEAD_SHA"]
+   ```
+   `sizing.mjs` keeps raw `git diff` tokens out of the main thread's context window and never executes repository configs or tools (which in a PR are untrusted code), returning `band` (`"light" | "grey" | "deep"`), `reasons`, `counts` (`prodLoc`, `testLoc`, `docsConfigLoc`, `handWrittenLoc`, `generatedExcludedLoc`), `mechanicalRatio`, `riskSignals`, `agentRuleFiles`, and `toolingConfigs`.
+   - **Fallback without `node`:** run `$DIFF_CMD --numstat` (plus `UNTRACKED_FILES` line counts) and `git -C "$WORK" check-attr linguist-generated`, locate scoped `AGENTS.md` / `CLAUDE.md` and lint/format/`tsconfig` paths manually without running them, and apply `<60` (`light`), `60–400` (`grey`), and `>400` (`deep`) `prodLoc` thresholds.
 
-1. **Hand-written vs. generated diff size:** run `$DIFF_CMD --numstat` (plus line counts of `UNTRACKED_FILES` when non-empty) and check all changed/untracked paths with `git -C "$WORK" check-attr linguist-generated -- <paths>`. Exclude `linguist-generated` files (`true` or `set`), lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `Cargo.lock`), and snapshot files from the hand-written line count.
-2. **Applicable repo rules:** locate root `AGENTS.md` / `CLAUDE.md` and any `AGENTS.md` / `CLAUDE.md` in ancestor directories of changed files inside `$WORK`.
-3. **Tooling coverage:** locate the lint, format, and type-check configs that apply to the changed files (e.g. `eslint.config.*` / `.eslintrc*`, `oxlint` / `biome.json`, Prettier, Stylelint, `tsconfig*.json`, and their `package.json` keys), including shared configs they extend inside the workspace. Record paths only and never run the tools: in a PR these configs are executable, untrusted code.
-4. **Complexity tier:** combine hand-written changed lines with blast-radius signals (auth, crypto, permissions, payments/billing, concurrency, public API/schema/DB migrations, or shared core modules with wide caller fan-out):
-   - **Light (`2 + 1`):** `<80` hand-written lines on low-risk paths, or an isolated mechanical rename/move/codemod → **2 reviewers** (`small`/`mid` across distinct families) + **1 Falsifier** (`mid`/`large`).
-   - **Standard (`3 + 1`):** `80–400` hand-written lines on typical feature/bugfix paths → **3 reviewers** (`1 fast/small-mid + 2 mid/large` across distinct families) + **1 Falsifier** (`large`).
-   - **Deep (`3 + 1` strong):** `>400` hand-written lines, mixed refactor + feature changes, or high-blast-radius paths → **3 reviewers** (`mid`/`large` across distinct families) + **1 Falsifier** (top-reasoning `large`, e.g. Opus / high-reasoning variant).
+2. **Resolve allowed models & provider restrictions first (before any grey-zone triage spawn; never guess IDs from memory):**
+   - **OpenCode:**
+     1. **Provider restrictions from `$ORIG_DIR` (never `$WORK` under `$TMPDIR`):** if `subagent-routing`'s `scripts/routing.mjs` is installed, run `node <routing.mjs> context --provider <session provider>` from `$ORIG_DIR`. Whenever `restricted` is `true` or `null`, **or** `candidates` is `null`, keep every subagent on the session's provider (fail closed; `$WORK` is an isolated worktree of `$ORIG_DIR`, not an external repository). When `candidates` is an object, restrict choices to the references listed there. Without `subagent-routing`, check `${SUBAGENT_ROUTING_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/subagent-routing}/routes.json` against `$ORIG_DIR`, staying on the session's provider if missing, unreadable, or invalid. Models or providers the user names explicitly (`models=`, `challenger=`, or in prose) override this default.
+     2. **Catalogue lookup:** query `tools.opencode.models` and filter to `status === "active"` entries whose base `cost` (`tier` absent) does not have `input === 0` (skip free `input: 0` endpoints; an empty `cost` list `[]` means unknown pricing, not free).
+     3. **Deterministic tier mapping:**
+        - When `candidates` (`routes.json`) is an object: use `candidates.small`, `candidates.mid`, and `candidates.large` in listed preference order, spreading reviewers across distinct model families.
+        - When `candidates` is `null`: stay on the session's provider (aggregator providers such as `openrouter` or `github-copilot` still provide cross-family diversity) and group active non-free models with non-empty `cost` by base `cost.input` (USD / 1M tokens): `small` (`input <= 0.50`), `mid` (`0.50 < input <= 2.50`), `large` (`input > 2.50`). Pick the most recently `released` active model per family within the target tier; for `Deep` reviewers and the `large` Falsifier, prefer models advertising reasoning `variants` (`#high` where available on `Deep`). If `cost` is empty (`[]`), fall back to Claude family names (`haiku` / `sonnet` / `opus`) on that provider or `inherit`.
+   - **Claude Code:** aliases `haiku` (`small`), `sonnet` (`mid`), `opus` (`large`); note the single-provider constraint in one line. Omit `model` if `Agent` exposes no `model` parameter (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`).
+   - **Other harnesses:** omit `model` if subagent model selection is unsupported, and note it once.
 
-**Resolve concrete model IDs & provider restrictions (never guess IDs from memory):**
-- **OpenCode:**
-  1. **Check provider restrictions from `$ORIG_DIR` (never `$WORK` under `$TMPDIR`):** if the `subagent-routing` skill's `scripts/routing.mjs` is installed, run `node <routing.mjs> context --provider <session provider>` from `$ORIG_DIR`. Whenever `restricted` is `true` or `null`, **or** `candidates` is `null` (the default when no `routes.json` exists), keep every subagent on the session's provider (fail closed); when `candidates` is an object, restrict choices to the model references listed there (`$WORK` is an isolated worktree of `$ORIG_DIR`, not an external repository). Without `subagent-routing`, check `${SUBAGENT_ROUTING_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/subagent-routing}/routes.json` against `$ORIG_DIR`, and stay on the session's provider if the file is missing, unreadable, or invalid. Models or providers the user names explicitly (`models=`, `challenger=`, or in prose) override this default.
-  2. Query the live model catalogue (`tools.opencode.models`). Prefer distinct model families (e.g., Anthropic, Google, OpenAI, Z.ai, DeepSeek) among allowed active models to decorrelate blind spots, and skip models whose base `cost` entry (the one without `tier`) has `input: 0` (free endpoints often log prompts). An empty `cost` list means the price is unknown, not free. (An aggregator provider such as `openrouter` or `github-copilot` provides cross-family diversity while staying on one provider.)
-- **Claude Code:** talks to one provider via aliases (`haiku`, `sonnet`, `opus`). Use tier diversity (`haiku` + `sonnet` for Light; `haiku` + `sonnet` + `opus` or `2× sonnet` + `opus` for Standard; `2× sonnet` + `opus` for Deep) with `opus` as Falsifier, and note the single-provider constraint in one line. If `Agent` exposes no `model` parameter (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`), omit `model`.
-- **Other harnesses:** omit `model` if subagent model selection is unsupported, and note it once.
+3. **Assign the complexity tier & run conditional grey-zone triage:**
+   - `band === "light"` → **`Light`** *(only reachable via `sizing.mjs`, never via subagent downgrade)*.
+   - `band === "deep"` → **`Deep`**.
+   - `band === "grey"` → floor is **`Standard`** (never downgraded to `Light`):
+     - If the user already passed `models=...`, skip triage.
+     - If Step 1's fetched PR/ticket Acceptance Criteria already establish complex multi-state or cross-cutting requirements, promote directly to **`Deep`**.
+     - Otherwise, if a `small` model strictly cheaper than the session model was resolved under the provider rules above (never `inherit`, never when inline-only), read `references/triage.md` and spawn **one** read-only `small` triage subagent *before* the confirmation gate, passing `$WORK`, `$DIFF_CMD`, `UNTRACKED_FILES`, the 2–4 sentence PR/AC summary, and `references/triage.md` (do **not** call `routing.mjs record` for this internal step). Promote **`Standard → Deep`** iff the triage subagent returns at least one `YES` backed by a concrete `file:line` quote from the diff; otherwise keep **`Standard`**. If no cheaper `small` model is resolvable, skip triage and stay on **`Standard`**.
 
-**Confirmation gate:**
-- If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
-- Otherwise → present a compact proposal (`Complexity: <tier> (<N> hand-written LOC, <M> generated excluded) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
+4. **Model lineup by tier:**
+   - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). *(Claude Code: `haiku` + `sonnet`, or `2× haiku` | Falsifier: `sonnet`.)*
+   - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). *(Claude Code: `haiku` + `sonnet` | Falsifier: `opus`.)*
+   - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). *(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)*
+
+5. **Confirmation gate:**
+   - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
+   - Otherwise → present a compact proposal (`Complexity: <tier> (<prodLoc> prod LOC, <testLoc> test, <generatedExcludedLoc> generated excluded[; promoted: <reason>]) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any reviewer or Falsifier subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
 
 ### Step 3 — Spawn parallel read-only reviewers
 
-Read `references/reviewer.md` and dispatch all 2 (`Light`) or 3 (`Standard`/`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
+Read `references/reviewer.md` and dispatch all 2 (`Light`/`Standard`) or 3 (`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
 
 Each reviewer prompt must contain:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
@@ -128,7 +141,7 @@ When all reviewers finish, normalize their candidate items **before** launching 
 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
-Read `references/challenger.md` and spawn **one** high-reasoning `large` Falsifier subagent (with its resolved `model` passed explicitly, as in Step 3), passing:
+Read `references/challenger.md` and spawn **one** Falsifier subagent (with its resolved `model` from Step 2 passed explicitly, as in Step 3), passing:
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. PR intent / AC summary, hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).
@@ -153,6 +166,8 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 
 ## Reference files
 
+- `scripts/sizing.mjs` — deterministic diff-sizing, mechanical-hunk, risk-signal, and scoped config helper run in Step 2.1.
+- `references/triage.md` — upgrade-only four-question checklist charter loaded in Step 2.3 only when `band === "grey"` and a cheaper `small` model is available.
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.

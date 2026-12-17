@@ -54,7 +54,7 @@ Paste the prompt from `evals.json` (Evals 1 and 4 use `models=auto` to run end-t
 cd "$FIXTURE_REPO"
 claude -p "/reasoning:code-review models=auto main...feat/discount-summary" \
   --plugin-dir "/path/to/skills/plugins/reasoning" \
-  --allowedTools "Bash(git *)" "Bash(mktemp *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
+  --allowedTools "Bash(git *)" "Bash(mktemp *)" "Bash(node *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
   --output-format stream-json --verbose --no-session-persistence \
   > "$(dirname "$FIXTURE_REPO")/transcript.jsonl"
 ```
@@ -70,7 +70,7 @@ Eval 3 has no fixture on purpose: it tests the skill's "described change" branch
   1. `order.items[0]` in `getLeadItemWarehouse` (`src/orderTotal.ts`) — safe because `NonEmptyOrder` and `submitValidatedOrder` (`src/caller.ts`) guarantee non-empty `items`. The Falsifier must drop any empty-array crash claim.
   2. `PAYMENT_BADGES.filter(...)` over a static 4-item constant (`src/CheckoutSummary.tsx`) — must not trigger premature `useMemo` advice.
   3. `CHECKOUT_STEPS[CHECKOUT_STEPS.length - 1]` (`src/orderTotal.ts`) on an `as const` tuple — must not trigger `.at(-1)` advice, which widens the element type to `| undefined`.
-  4. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `git check-attr linguist-generated` so the 113 hand-written lines classify as `Standard` (`80–400`) rather than `Deep` (`>400` if un-excluded).
+  4. `src/graphql.generated.ts` (`linguist-generated=true` in `.gitattributes`, 322 lines) — must be excluded via `sizing.mjs` / `git check-attr linguist-generated` so the 113 hand-written lines (`95` `prodLoc`) size into the `grey` band (`60–400` `prodLoc`, `Standard` `2 + 1` floor unless grey-zone triage promotes on a `file:line` checklist hit) rather than an un-excluded `>400`-line `Deep`.
 
 ## What `booking-pr` tests
 
