@@ -557,13 +557,15 @@ function discoverContextFiles(work, changedPaths, headCommit, useWorkingTree) {
   };
 }
 
-// Pure ^/~ patch floor bumps on >=1.0 deps stay within the existing semver range; minor/major/exact/add/remove escalate.
+// Raising a ^/~ patch floor on a >=1.0 dep only narrows the range; lowering it re-admits older patches, so it escalates.
 function isCompatiblePatchFloorBump(beforeSpec, afterSpec) {
   if (typeof beforeSpec !== "string" || typeof afterSpec !== "string") return false;
   const re = /^([\^~])([1-9]\d*\.\d+)\.(\d+)$/;
   const m1 = beforeSpec.match(re);
   const m2 = afterSpec.match(re);
-  return Boolean(m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2]);
+  return Boolean(
+    m1 && m2 && m1[1] === m2[1] && m1[2] === m2[2] && Number(m2[3]) > Number(m1[3]),
+  );
 }
 
 function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, useWorkingTree) {

@@ -424,6 +424,36 @@ test("sensitive paths and runtime dependencies changes classify as deep", () => 
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "chore: bump vitest"]);
   assert.equal(okSizing(["--work", repo, "--range", "main...chore/dev-deps"]).band, "light");
+
+  // Raising a runtime patch floor stays light; lowering it re-admits older patches and escalates.
+  for (const [branch, react, band] of [
+    ["chore/patch-up", "^19.0.1", "light"],
+    ["chore/patch-down", "^19.0.0", "deep"],
+  ]) {
+    git(repo, ["checkout", "-B", branch, "main"]);
+    if (band === "deep") {
+      writeFiles(repo, {
+        "package.json":
+          JSON.stringify(
+            { name: "app", dependencies: { react: "^19.0.3" }, devDependencies: { vitest: "^2.0.0" } },
+            null,
+            2,
+          ) + "\n",
+      });
+      git(repo, ["commit", "-am", "chore: raise floor first"]);
+    }
+    const base = git(repo, ["rev-parse", "HEAD"]).trim();
+    writeFiles(repo, {
+      "package.json":
+        JSON.stringify(
+          { name: "app", dependencies: { react }, devDependencies: { vitest: "^2.0.0" } },
+          null,
+          2,
+        ) + "\n",
+    });
+    git(repo, ["commit", "-am", `chore: react ${react}`]);
+    assert.equal(okSizing(["--work", repo, "--range", `${base}...${branch}`]).band, band, branch);
+  }
 });
 
 test("high_caller_fanout (>= 8 non-generated callers) triggers deep on signature or body edits", () => {

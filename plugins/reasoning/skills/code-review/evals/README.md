@@ -54,7 +54,7 @@ Paste the prompt from `evals.json` (Evals 1 and 4 use `models=auto` to run end-t
 cd "$FIXTURE_REPO"
 claude -p "/reasoning:code-review models=auto main...feat/discount-summary" \
   --plugin-dir "/path/to/skills/plugins/reasoning" \
-  --allowedTools "Bash(git *)" "Bash(mktemp *)" "Bash(node *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
+  --allowedTools "Bash(git *)" "Bash(mktemp *)" "Bash(node /path/to/skills/plugins/reasoning/skills/code-review/scripts/sizing.mjs *)" "Bash(rg *)" "Read" "Glob" "Grep" "WebFetch" "WebSearch" "Agent" \
   --output-format stream-json --verbose --no-session-persistence \
   > "$(dirname "$FIXTURE_REPO")/transcript.jsonl"
 ```
