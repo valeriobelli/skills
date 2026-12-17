@@ -94,13 +94,16 @@ function isUnder(root, path) {
   return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
 }
 
+// Names from the file are shortened before they are echoed to the agent.
+function short(name) {
+  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX)}...` : name;
+}
+
 // Returns the reason a routing file cannot be used, or null when it is valid.
 // Strict on purpose: a file that is only partly understood must not be used,
 // because a restriction that is silently dropped (a misspelled key, a relative
 // path) sends code to a provider the user excluded.
 function routesProblem(routes) {
-  // Names from the file are shortened before they are echoed to the agent.
-  const short = (name) => (name.length > NAME_MAX ? `${name.slice(0, NAME_MAX)}...` : name);
   if (!isPlainObject(routes)) return "the file must hold a JSON object";
   const unknown = Object.keys(routes).find((key) => !ROUTES_KEYS.includes(key));
   if (unknown !== undefined) return `unknown key "${short(unknown)}"`;
@@ -124,9 +127,12 @@ function routesProblem(routes) {
   return null;
 }
 
+function invalid(problem) {
+  return { status: "invalid", problem, routes: null };
+}
+
 // Returns { status: "ok" | "missing" | "invalid", problem, routes }.
 function readRoutes() {
-  const invalid = (problem) => ({ status: "invalid", problem, routes: null });
   let text;
   try {
     text = readFileSync(routesPath(), "utf8");

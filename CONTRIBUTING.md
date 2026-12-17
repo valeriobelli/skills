@@ -38,15 +38,18 @@ Two manifests, both hand-edited:
 
 Keep `version` **identical** in both. At install time `plugin.json` wins and the marketplace entry's version is silently ignored, so a mismatch misleads anyone reading the catalog; `claude plugin validate .` warns when they diverge.
 
-## Validate before committing
+## Validate before pushing
+
+The `pre-push` hook runs this for you once `make install` has set up lefthook:
 
 ```bash
-make validate          # runs the three checks below
+make validate          # runs the checks below
 ```
 
 or individually:
 
 ```bash
+make check                 # oxfmt --check and oxlint; `pnpm run format` fixes formatting
 make test                  # unit tests for scripts bundled with skills; fails on Node 20, CI uses .node-version
 claude plugin validate .   # marketplace + plugin.json + skill schema
 npx skills add . --list    # confirm skills are discovered with descriptions

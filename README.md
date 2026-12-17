@@ -117,12 +117,20 @@ The per-bundle nesting isn't cosmetic. claude.ai discovers a plugin's skills by 
 Run this once per clone, before your first commit:
 
 ```bash
-make prepare-repo
+make install   # pnpm install; its prepare script runs `lefthook install`
 ```
 
-It points git's `core.hooksPath` at [`.githooks/`](.githooks), whose `pre-commit` hook runs `make validate` — the unit tests for bundled scripts (`make test`), `claude plugin validate .` and `npx skills add . --list` — so a failing script test or a malformed `SKILL.md` or plugin manifest is caught before it becomes a commit. That's stricter than CI, which runs the unit tests and the `npx skills` check but not `claude plugin validate` (no `claude` CLI on the runner).
+It installs [oxfmt](https://oxc.rs/docs/guide/usage/formatter), [oxlint](https://oxc.rs/docs/guide/usage/linter), [commitlint](https://commitlint.js.org) and the [lefthook](https://lefthook.dev) git hooks defined in [`lefthook.yml`](lefthook.yml):
 
-`core.hooksPath` is local git config and is never carried over by `git clone`, so every contributor and every fresh clone needs the command again. You can still run `make validate` on its own at any time, and `git commit --no-verify` bypasses the hook when you deliberately want to commit work in progress.
+| Hook         | Runs                                                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pre-commit` | `oxfmt` on the staged files (fixes are re-staged) and `oxlint` on staged scripts                                                                                                  |
+| `commit-msg` | `commitlint`: a capitalized, imperative subject of at most 72 characters, with no `type(scope):` prefix and no trailing period ([`commitlint.config.mjs`](commitlint.config.mjs)) |
+| `pre-push`   | `make validate`: format check, lint, the unit tests for bundled scripts, `claude plugin validate .` and `npx skills add . --list`                                                 |
+
+CI runs everything except `claude plugin validate`, because the runner has no `claude` CLI. Eval fixtures under `plugins/*/skills/*/evals/files/` are excluded from formatting and linting, because they hold planted bugs the evals expect to find.
+
+If an older clone set `core.hooksPath` to `.githooks`, lefthook refuses to install: run `git config --unset-all --local core.hooksPath` first. `git commit --no-verify` and `git push --no-verify` skip the hooks when you deliberately want to save work in progress.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a skill or a themed plugin bundle.
 

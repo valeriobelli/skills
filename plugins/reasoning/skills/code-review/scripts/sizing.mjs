@@ -210,10 +210,14 @@ function isDocsConfigFile(relPath) {
     /^eslint\.config\.[^/]+$/.test(base) ||
     /^oxlint($|\.)/.test(base) ||
     /^\.oxlintrc($|\.)/.test(base) ||
-    /^biome\.json/.test(base) ||
+    base.startsWith("biome.json") ||
     /^\.stylelintrc($|\.)/.test(base) ||
     /^stylelint\.config\.[^/]+$/.test(base)
   );
+}
+
+function isProse(entry) {
+  return /\.mdx?$/i.test(entry.path);
 }
 
 function isTestFile(relPath) {
@@ -550,9 +554,9 @@ function discoverContextFiles(work, changedPaths, headCommit, useWorkingTree) {
   }
 
   return {
-    agentRuleFiles: [...agentRuleFiles].sort(),
-    toolingConfigs: [...toolingConfigs].sort(),
-    skippedExtends: [...skippedExtends].sort(),
+    agentRuleFiles: [...agentRuleFiles].toSorted(),
+    toolingConfigs: [...toolingConfigs].toSorted(),
+    skippedExtends: [...skippedExtends].toSorted(),
   };
 }
 
@@ -606,7 +610,7 @@ function detectRuntimeDepsSignals(work, prodEntries, baseCommit, headCommit, use
         continue;
       }
       const names = new Set([...Object.keys(b), ...Object.keys(a)]);
-      for (const dep of [...names].sort()) {
+      for (const dep of [...names].toSorted()) {
         if (b[dep] === a[dep]) continue;
         if (dep in b && dep in a && isCompatiblePatchFloorBump(b[dep], a[dep])) continue;
         const change = !(dep in b)
@@ -859,7 +863,6 @@ function main() {
 
   // Limit the patch to prod code paths so huge generated/lockfile diffs never hit maxBuffer.
   // Each chunk keeps a rename/copy source next to its target so `-M -C` still pairs them.
-  const isProse = (e) => /\.mdx?$/i.test(e.path);
   const codeEntries = prodEntries.filter((e) => !e.untracked && !isProse(e));
   const prodHunks = [];
   for (let i = 0; i < codeEntries.length; i += PATHSPEC_CHUNK_SIZE) {
