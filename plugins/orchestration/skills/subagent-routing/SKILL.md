@@ -85,12 +85,12 @@ Otherwise the target is the resolved model.
 
 ### Step 3 — Spawn
 
-| Match | Target | What to do |
-|---|---|---|
-| Full | A model | Spawn with that model. Announce in one line. |
-| Full | Inherit | Spawn with no model. Say nothing. |
+| Match   | Target                                            | What to do                                               |
+| ------- | ------------------------------------------------- | -------------------------------------------------------- |
+| Full    | A model                                           | Spawn with that model. Announce in one line.             |
+| Full    | Inherit                                           | Spawn with no model. Say nothing.                        |
 | Partial | A model, and the batch has four or more subagents | Propose in one line and wait. Spawn as the user answers. |
-| Partial | Anything else | Spawn with no model. Say nothing. |
+| Partial | Anything else                                     | Spawn with no model. Say nothing.                        |
 
 Announcement, one line per batch:
 

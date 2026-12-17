@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://lefthook.dev/schema.json
+glob_matcher: doublestar
+
+commit-msg:
+  jobs:
+    - name: lint commit message
+      run: pnpm exec commitlint --edit {1}
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format staged files
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint staged scripts
+      run: pnpm exec oxlint --deny-warnings {staged_files}
+      glob: "**/*.{js,mjs,cjs,ts,mts,cts}"
+
+pre-push:
+  jobs:
+    - name: validate
+      run: make validate

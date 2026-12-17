@@ -5,7 +5,7 @@ description: Adversarial multi-agent debate skill — produce high-precision pla
 
 # council
 
-Orchestrate an adversarial multi-agent debate to produce a plan that survives serious scrutiny. Where `writing-plans` writes from a single perspective and `grill-me` interrogates the user, `council` puts the *plan itself* on trial — multiple agents argue against it from assigned perspectives, a synthesizer keeps what holds, drops what doesn't, and iterates.
+Orchestrate an adversarial multi-agent debate to produce a plan that survives serious scrutiny. Where `writing-plans` writes from a single perspective and `grill-me` interrogates the user, `council` puts the _plan itself_ on trial — multiple agents argue against it from assigned perspectives, a synthesizer keeps what holds, drops what doesn't, and iterates.
 
 ## Why this exists
 
@@ -37,6 +37,7 @@ Extract the argument after `/council`. The argument format is:
 ```
 
 Recognized keys (whitelist — anything else is treated as part of context):
+
 - `rounds=<N>` — override default round count
 - `roles=<csv>` — explicit role list, comma-separated (e.g., `roles=simplicity,performance,security`)
 - `strategy=red-blue` — swap to red-blue prompt structure (the only non-default strategy that materially changes prompts; all other strategy variants are noted in `references/debate-strategies.md` for advanced manual use)
@@ -44,14 +45,15 @@ Recognized keys (whitelist — anything else is treated as part of context):
 Parse: split on whitespace, take leading tokens matching `^(rounds|roles|strategy)=\S+$` as config; everything after the last config token is `<context>`.
 
 - Values are bare — no quoted CSV. `roles=simplicity,performance,security` is OK; `roles="simplicity, performance"` is rejected (token contains a quote → treated as context, parser warns once).
-- If a token *looks* like config (`foo=bar`) but the key isn't recognized, ignore it as config and treat as context, then tell the user once: *"Unknown config key `foo`, ignored. Recognized: rounds, roles, strategy=red-blue."*
+- If a token _looks_ like config (`foo=bar`) but the key isn't recognized, ignore it as config and treat as context, then tell the user once: _"Unknown config key `foo`, ignored. Recognized: rounds, roles, strategy=red-blue."_
 
 Classify `<context>`:
+
 - **URL** — matches a known pattern (see `references/context-fetching.md`).
 - **Local file path** — looks like a path AND `Read` succeeds.
 - **Plain text** — anything else, including empty (then ask the user what to plan).
 
-If no argument at all, ask: *"What should the council deliberate on? Paste context, URL, or file path."*
+If no argument at all, ask: _"What should the council deliberate on? Paste context, URL, or file path."_
 
 ### Step 2 — Fetch context
 
@@ -63,7 +65,7 @@ Per type:
 
 **Context-floor guard** — if after Step 2 the fetched/provided context is under ~30 words, abort:
 
-> *Council needs concrete context to deliberate on. The input I have is too thin (`<n>` words). Paste more detail — constraints, deadline, prior attempts, stakes — then re-invoke.*
+> _Council needs concrete context to deliberate on. The input I have is too thin (`<n>` words). Paste more detail — constraints, deadline, prior attempts, stakes — then re-invoke._
 
 Don't run a council on vapor.
 
@@ -80,23 +82,26 @@ Classify (rough buckets, not strict):
 
 Compose the council:
 
-- **Strategy** — default is *debate rounds*; switch to *red-blue* only if the user passed `strategy=red-blue` or the task is clearly security/rollback-shaped (untrusted input, threat model, migration with rollback risk). Other strategies in `references/debate-strategies.md` are advanced — don't switch without strong reason.
+- **Strategy** — default is _debate rounds_; switch to _red-blue_ only if the user passed `strategy=red-blue` or the task is clearly security/rollback-shaped (untrusted input, threat model, migration with rollback risk). Other strategies in `references/debate-strategies.md` are advanced — don't switch without strong reason.
 - **Roles** — pick 3–5 perspectives from `references/council-roles.md` matching the task type. Skip overlap (e.g., simplicity + pragmatist is redundant; pick one).
 - **Rounds** — default 2 (early-stop allowed; see Step 4 convergence check). User can override via `rounds=N`.
 
 **Confirmation policy:**
+
 - If user passed any overrides → announce the config in one line; proceed without asking.
 - If using all defaults → announce config in one line; proceed without asking.
-- If your task-classification feels uncertain (e.g., the context could go either implementation or architecture) → ask one focused question, *don't* dump the full menu.
+- If your task-classification feels uncertain (e.g., the context could go either implementation or architecture) → ask one focused question, _don't_ dump the full menu.
 
 Example announce:
-> *Council: 4 agents (simplicity / performance / test-coverage / pragmatist), debate rounds, default 2 rounds with early-stop. Starting now.*
+
+> _Council: 4 agents (simplicity / performance / test-coverage / pragmatist), debate rounds, default 2 rounds with early-stop. Starting now._
 
 ### Step 4 — Run the debate rounds
 
 For each round 1..N:
 
 1. **Spawn council agents in parallel** in a single message via the `Agent` tool with `subagent_type: general-purpose`. Example call shape:
+
    ```
    Agent(
      description="Council critic — simplicity",
@@ -104,17 +109,18 @@ For each round 1..N:
      prompt=<role charter + context + prior critiques + output format>
    )
    ```
+
    Send all critics as separate tool calls in the same assistant message — they run concurrently.
 
    **Inline-fallback (when `Agent` tool is not available):** subagents in Claude Code generally do **not** have the `Agent` tool — it's a top-level capability. When this skill is invoked from inside another subagent (a benchmark harness, another skill, a delegated task), the `Agent` tool will be missing. In that case, run each critic **inline in sequence** in the main thread under their exact role charter. The skill's quality contract (forced diverse roles, evidence-only rule, tie-break rubric, verification self-check) is preserved; only wall-clock parallelism is lost. Note the fallback in the transcript so the user knows.
 
 2. **Per-agent prompt must include:**
-   - **Task context** — round 1: verbatim from Step 2. Round N+1: a *digest* of the context (max 300 words, hard cap — count before sending; if over, truncate and append `[…digest truncated]`) plus the current plan draft. Don't re-pass the full original after round 1.
+   - **Task context** — round 1: verbatim from Step 2. Round N+1: a _digest_ of the context (max 300 words, hard cap — count before sending; if over, truncate and append `[…digest truncated]`) plus the current plan draft. Don't re-pass the full original after round 1.
    - **Current plan draft** — empty on round 1; the synthesized output of round N-1 otherwise.
    - **Their assigned role + charter** — copied verbatim from `references/council-roles.md`. Each charter has a "How to find" line that tells the agent where to look.
    - **Prior round's critique digest** — main thread's tight summary, not the full round-N-1 outputs.
-   - **Adversarial instruction** — surface concrete failure modes only. Each critique must name *what breaks*, *under what condition*, and either *evidence* or *a test that would expose it*.
-   - **Evidence-only rule (CRITICAL — saves tokens, raises signal):** every critique must cite **validated data** — content present in the plan draft, the fetched context, a file the agent read, a public spec/changelog/issue, or a documented limit. If the critic doesn't have evidence for a claim, the critic **skips that line** rather than speculating. No "what if the user has X" hypotheticals, no "this *might* fail at scale" without a cited limit, no invented stakeholder concerns. A short critique with 3 evidence-backed lines beats a long critique with 8 speculative ones. The synthesizer rejects un-cited critiques outright in the tie-break rubric (treat speculation as if `## Confidence` were `low` regardless of self-rating).
+   - **Adversarial instruction** — surface concrete failure modes only. Each critique must name _what breaks_, _under what condition_, and either _evidence_ or _a test that would expose it_.
+   - **Evidence-only rule (CRITICAL — saves tokens, raises signal):** every critique must cite **validated data** — content present in the plan draft, the fetched context, a file the agent read, a public spec/changelog/issue, or a documented limit. If the critic doesn't have evidence for a claim, the critic **skips that line** rather than speculating. No "what if the user has X" hypotheticals, no "this _might_ fail at scale" without a cited limit, no invented stakeholder concerns. A short critique with 3 evidence-backed lines beats a long critique with 8 speculative ones. The synthesizer rejects un-cited critiques outright in the tie-break rubric (treat speculation as if `## Confidence` were `low` regardless of self-rating).
    - **Output format** — markdown sections: `## My critique`, `## My proposed change`, `## Confidence` (low/medium/high + 1-sentence why). Cap output at ~400 words.
 
 3. **Escalation rule for round N≥2** — include in each agent's prompt:
@@ -123,7 +129,7 @@ For each round 1..N:
    > (a) cite a specific accepted critique and narrow its failure condition (smaller, more specific repro)
    > (b) cite a specific accepted critique and widen its blast radius (where else this fails)
    > (c) concede the prior critique with a one-line reason and move on
-   > (d) open a new attack surface IFF its role *dimension* (the perspective the role represents) was absent from round N-1's council. Don't smuggle a same-dimension issue under (d).
+   > (d) open a new attack surface IFF its role _dimension_ (the perspective the role represents) was absent from round N-1's council. Don't smuggle a same-dimension issue under (d).
    >
    > This prevents shallow noise in later rounds while leaving room for genuine new dimensions.
 
@@ -137,7 +143,8 @@ For each round 1..N:
    - Apply the chosen critiques to produce the **next plan draft**.
 
 5. **After synthesis, log a one-line diff:**
-   > Round N: applied K changes, dropped M critiques, net_edit_count=K. *<plus a one-line summary of biggest change>*
+
+   > Round N: applied K changes, dropped M critiques, net_edit_count=K. _<plus a one-line summary of biggest change>_
 
    Emit this line to the user (progress reporting).
 
@@ -146,11 +153,11 @@ For each round 1..N:
    - If every critic in this round restated a critique from the prior round (no new substance) → stop. Diminishing returns.
    - Otherwise continue to round N+1 (until round budget reached).
 
-   *Counting edits is not the metric — severity is. A round of 5 cosmetic edits should still stop; a round of 1 critical edit with named verification should continue.*
+   _Counting edits is not the metric — severity is. A round of 5 cosmetic edits should still stop; a round of 1 critical edit with named verification should continue._
 
-7. **Anti-degeneracy escalation** — fires only when **no concrete critique** was raised by ANY critic this round (i.e., every critic either said "looks good" or produced only vague vibes). Concessions under rule (c) are legitimate output and do **not** trigger this rule by themselves. If the trigger fires, run one more round with the prompt: *"Assume this plan WILL fail in production. Write the post-mortem. What broke, when, and what should have been caught?"* If still nothing, then converge.
+7. **Anti-degeneracy escalation** — fires only when **no concrete critique** was raised by ANY critic this round (i.e., every critic either said "looks good" or produced only vague vibes). Concessions under rule (c) are legitimate output and do **not** trigger this rule by themselves. If the trigger fires, run one more round with the prompt: _"Assume this plan WILL fail in production. Write the post-mortem. What broke, when, and what should have been caught?"_ If still nothing, then converge.
 
-Run rounds sequentially. The synthesizer is *you* (the main thread) — don't delegate synthesis to a subagent; coherence lives there.
+Run rounds sequentially. The synthesizer is _you_ (the main thread) — don't delegate synthesis to a subagent; coherence lives there.
 
 ### Step 5 — Write the plan file
 
@@ -177,7 +184,8 @@ Filename: `council-<short-kebab-slug>.md`. Slug derived from the task topic (e.g
 ## Verification             (how to test the plan worked end-to-end)
 ```
 
-**Verification self-check** — before writing the file, verify the Verification section contains *at least one* **named** signal. "Named" = a string a grep would match — file path, function name, metric name, command with flags, URL, or error string. Generic phrases like "the rollback test" or "monitoring" do **not** qualify. Examples that DO qualify:
+**Verification self-check** — before writing the file, verify the Verification section contains _at least one_ **named** signal. "Named" = a string a grep would match — file path, function name, metric name, command with flags, URL, or error string. Generic phrases like "the rollback test" or "monitoring" do **not** qualify. Examples that DO qualify:
+
 - a named test: `migration_rollback_test`
 - a named metric: `p99 latency on /api/jobs`
 - a named command: `kubectl rollout status deploy/auth-svc -n prod`
@@ -190,8 +198,8 @@ If none, the synthesizer (you) adds at least one before writing. A plan without 
 In your final user-facing message:
 
 - Path to the plan file.
-- 2–3 line summary of what changed across the rounds (e.g., *"Round 1 surfaced two failure modes around DB hot-shard contention; round 2 dropped the read-replica idea in favor of write-side sharding."*)
-- One question: *"Run `/execute-plan` on it, or refine further?"*
+- 2–3 line summary of what changed across the rounds (e.g., _"Round 1 surfaced two failure modes around DB hot-shard contention; round 2 dropped the read-replica idea in favor of write-side sharding."_)
+- One question: _"Run `/execute-plan` on it, or refine further?"_
 
 ---
 
@@ -202,6 +210,7 @@ In your final user-facing message:
 - `strategy=red-blue` — swap to red-blue prompt shape (default: debate rounds)
 
 Examples:
+
 - `/council rounds=4 <text>` — go deeper
 - `/council roles=security,simplicity,scalability <url>` — explicit roles
 - `/council strategy=red-blue <url>` — red-blue for security/rollback tasks

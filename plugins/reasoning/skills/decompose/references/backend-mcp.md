@@ -9,15 +9,14 @@ This adapter is deliberately tool-agnostic. It does not assume any particular pr
 1. **Which MCP task-management tools are actually in this session?** Look at the tools available to you right now. Don't assume a connector exists because it's popular, and don't assume it's missing because you didn't see it a moment ago — check.
 
    - **None** → say so plainly, and offer Backlog.md or the Markdown fallback. Don't try to reach the service any other way: no scraping, no REST calls, no CLI guessing.
-   - **Exactly one** → name it and confirm with the user before using it: *"I can see the Linear tools — writing these there?"*
-   - **More than one** → ask **one** question with the options as they actually are: *"I can write these to Linear or to Notion — which one?"* Never pick for the user.
+   - **Exactly one** → name it and confirm with the user before using it: _"I can see the Linear tools — writing these there?"_
+   - **More than one** → ask **one** question with the options as they actually are: _"I can write these to Linear or to Notion — which one?"_ Never pick for the user.
 
 2. **Learn the tools before calling them.** You may not have used this connector before, and its schema is not something to recall from memory. Read the descriptions and parameters of the tools you're about to call. Expect the vocabulary to differ per product: project, board, team, space, repo, database, list. Map onto whatever this connector actually calls things.
 
 3. **Where inside it?** Once the tool is chosen, ask **one** question about the container:
 
-   > *"Which project should these go in — an existing one, or a new one for this work?"*
-
+   > _"Which project should these go in — an existing one, or a new one for this work?"_
    - **Existing** → list the real candidates using the connector's list/search tool and let the user pick. Don't infer from a name that looks close enough.
    - **New** → confirm the name, and the team or workspace, before creating it. Creating a container is a visible organizational decision, not a tidiness step you take on the user's behalf.
 
@@ -33,13 +32,13 @@ Once the preview is approved, create the tasks in dependency order, so a task th
 
 Field mapping from the internal shape:
 
-| Internal | Target |
-| --- | --- |
-| Title | task/issue name |
-| Description | description or notes body |
-| Acceptance criteria | a native checklist field if one exists; otherwise `- [ ]` items in the body under an **Acceptance criteria** heading |
-| Dependencies | a real dependency/blocked-by relation if the connector exposes one; otherwise name the blocking task in the body |
-| Open questions | body, under an **Open questions** heading — and a comment too if the connector supports comments, so it surfaces in the activity feed |
+| Internal            | Target                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Title               | task/issue name                                                                                                                       |
+| Description         | description or notes body                                                                                                             |
+| Acceptance criteria | a native checklist field if one exists; otherwise `- [ ]` items in the body under an **Acceptance criteria** heading                  |
+| Dependencies        | a real dependency/blocked-by relation if the connector exposes one; otherwise name the blocking task in the body                      |
+| Open questions      | body, under an **Open questions** heading — and a comment too if the connector supports comments, so it surfaces in the activity feed |
 
 Most task managers have no first-class acceptance-criteria field. When there isn't one, keep the headings **exactly** consistent across every task in the set. That consistency is what makes the set readable to someone scanning the board later without this conversation.
 
@@ -60,4 +59,4 @@ Give the container name, the task count, and links or IDs if the tools return th
 
 ## Both backends
 
-If the user wants the work on a shared board *and* tracked in the repo, that's fine, but say the quiet part: two boards means two things to keep in sync, and nothing syncs them automatically. Suggest picking one as the source of truth and treating the other as a read-only mirror they refresh deliberately.
+If the user wants the work on a shared board _and_ tracked in the repo, that's fine, but say the quiet part: two boards means two things to keep in sync, and nothing syncs them automatically. Suggest picking one as the source of truth and treating the other as a read-only mirror they refresh deliberately.

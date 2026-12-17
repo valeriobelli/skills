@@ -10,12 +10,12 @@ When the session tier is unknown, the target is inherit.
 
 Claude family, lowest to highest:
 
-| Family | Tier |
-|---|---|
-| haiku | small |
-| sonnet | mid |
-| opus | large |
-| fable | large |
+| Family | Tier  |
+| ------ | ----- |
+| haiku  | small |
+| sonnet | mid   |
+| opus   | large |
+| fable  | large |
 
 A model belongs to a family when its ID contains the family name. A Claude model whose ID contains none of these names has an unknown tier.
 
@@ -31,10 +31,10 @@ Run `context` again when the session moves to another directory, for example int
 
 **Setting the model.** The Agent tool's `model` parameter takes an alias only: `haiku`, `sonnet`, `opus` or `fable`.
 
-| Tier | Alias |
-|---|---|
-| small | `haiku` |
-| mid | `sonnet` |
+| Tier  | Alias    |
+| ----- | -------- |
+| small | `haiku`  |
+| mid   | `sonnet` |
 
 **Limits.**
 
@@ -99,12 +99,12 @@ Run this when `record` prints `"promote": true`.
 
 **3. Choose the scope.**
 
-| Condition | Scope |
-|---|---|
-| OpenCode, the model is on a provider other than the session's, and `hasRestrictions` is `false` | Global |
-| OpenCode, the agent has a `model`, and `hasRestrictions` is `true` or `null` | Project |
-| Any other case, and `shape.projects` has two or more entries | Global |
-| Any other case, and `shape.projects` has one entry | Project |
+| Condition                                                                                       | Scope   |
+| ----------------------------------------------------------------------------------------------- | ------- |
+| OpenCode, the model is on a provider other than the session's, and `hasRestrictions` is `false` | Global  |
+| OpenCode, the agent has a `model`, and `hasRestrictions` is `true` or `null`                    | Project |
+| Any other case, and `shape.projects` has two or more entries                                    | Global  |
+| Any other case, and `shape.projects` has one entry                                              | Project |
 
 The second row keeps a pinned model out of every restricted project. It applies also when the model is on the session's provider: a later session in a restricted project can run on another provider, and a global agent would then send work to the provider it pins. A project-scope agent exists only in the project it was written in. For that row, also add the file's path to the exclude file that `git rev-parse --git-path info/exclude` prints, so that the agent stays on this machine and does not reach a teammate who restricted the repository.
 
@@ -139,11 +139,11 @@ model: <haiku|sonnet>
 
 Tool list by row:
 
-| Row | `tools` |
-|---|---|
-| `locate`, `extract`, `checklist`, `charter-critic`, `explain` | `Read, Grep, Glob` |
-| `run-and-report` | `Read, Grep, Glob, Bash` |
-| `retrieve` | `Read, Grep, Glob, WebFetch, WebSearch` |
+| Row                                                           | `tools`                                 |
+| ------------------------------------------------------------- | --------------------------------------- |
+| `locate`, `extract`, `checklist`, `charter-critic`, `explain` | `Read, Grep, Glob`                      |
+| `run-and-report`                                              | `Read, Grep, Glob, Bash`                |
+| `retrieve`                                                    | `Read, Grep, Glob, WebFetch, WebSearch` |
 
 If the shape needs an MCP tool, add it to the list.
 
@@ -186,11 +186,11 @@ permissions:
 
 The last matching rule wins, so the first entry denies everything and the later ones allow what the row needs. The first entry also denies `external_directory`. OpenCode then blocks a `read` outside the project, and a shell command that names an outside path when its scanner finds the path. Do not allow it: that read on another provider breaks core rule 4, and the provider at use time is not known when you write the file. The three `.env` entries restore OpenCode's default of asking before it reads an environment file, which the `read` entry above them would otherwise remove. Keep them. Extra actions to allow by row, each written like the first `read` entry unless the table says otherwise:
 
-| Row | Also allow |
-|---|---|
-| `locate`, `extract`, `checklist`, `charter-critic`, `explain` | nothing |
-| `run-and-report` | one `shell` entry for each command that the current batch ran, with the resource `<command> *`, for example `npm test *`. Never `*`. |
-| `retrieve` | `webfetch`, `websearch` |
+| Row                                                           | Also allow                                                                                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `locate`, `extract`, `checklist`, `charter-critic`, `explain` | nothing                                                                                                                              |
+| `run-and-report`                                              | one `shell` entry for each command that the current batch ran, with the resource `<command> *`, for example `npm test *`. Never `*`. |
+| `retrieve`                                                    | `webfetch`, `websearch`                                                                                                              |
 
 OpenCode has no filesystem sandbox for shell. The `external_directory` deny does not confine a command after it starts, so a project script can still read any file the user can read, and its output goes to the pinned provider. The short command list keeps that risk to the scripts that the batch already ran. Tell the user about it when you show the draft of a `run-and-report` agent with a `model` on another provider.
 

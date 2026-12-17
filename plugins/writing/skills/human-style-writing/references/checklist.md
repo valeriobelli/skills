@@ -23,6 +23,7 @@ Run these checks against the final text. Each line is a binary check: present = 
 ## Legitimate exceptions
 
 Not every failure needs to be fixed at all costs:
+
 - A bulleted list explicitly requested by the user is not a failure of check 7.
 - A single isolated em-dash in a short text doesn't trigger check 6 (the threshold is about frequency, not absolute presence).
 - A word from list B used in its specific technical sense (e.g. "leverage" in an actual finance context, "robust" in structural engineering) is not a tic — check 5 is about generic filler use, not correct technical vocabulary.

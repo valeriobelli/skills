@@ -29,13 +29,13 @@ backlog task create "Extract rate limiter into a shared package" \
 
 Field mapping from the internal shape:
 
-| Internal | Backlog.md |
-| --- | --- |
-| Title | the positional argument |
-| Description | `-d` |
-| Acceptance criteria | one `--ac` per criterion |
-| Dependencies | the dependency flag — confirm its exact name via `--help` |
-| Open questions | append to the description, under an `## Open questions` heading |
+| Internal            | Backlog.md                                                      |
+| ------------------- | --------------------------------------------------------------- |
+| Title               | the positional argument                                         |
+| Description         | `-d`                                                            |
+| Acceptance criteria | one `--ac` per criterion                                        |
+| Dependencies        | the dependency flag — confirm its exact name via `--help`       |
+| Open questions      | append to the description, under an `## Open questions` heading |
 
 **Definition of Done.** The project may have DoD defaults configured that get added to every task automatically. Don't duplicate them as acceptance criteria — check `backlog.config.yml` for a `definition_of_done` key first. Per-task additions go via `--dod`.
 
