@@ -6,7 +6,11 @@ Substitute literal values for `<owner>`, `<repo>`, `<n>`, `<ORIG_DIR>`, `<BASE_S
 
 ## 1. Prepare the comment text
 
-- If the `human-style-writing` skill is available, load it and run its verification gate on every outgoing comment; otherwise keep the teammate prose from `references/challenger.md`.
+- Keep each comment understandable on its own. Append `*AI-drafted*` on a separate line after the prose and any code block, including on findings prepared for the review summary. Leave existing human-written comments untouched. The reviewer can keep the marker or replace the draft with their own wording; selecting a finding is not human verification.
+- Help the reviewer check replies privately. The reviewer writes and sends replies to the PR author.
+
+See [Oxide RFD 801](https://rfd.shared.oxide.computer/rfd/0801#_llm_authored_review_comments) on why disclosure does not replace verification. This workflow permits marked drafts rather than requiring human-written comments.
+
 - Drop the chat-only parts (the finding number and the `path:line` heading) and keep the severity label and prose.
 - Keep a `suggestion` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file; otherwise use a language-tagged block.
 
@@ -61,7 +65,7 @@ gh api graphql \
 
 Tell the user how many findings went in as line threads and as file threads, name any whose thread id came back empty, and link `<url>/files`, where GitHub shows the pending review. Remind them it stays visible only to them until they submit it. Print each finding in a file outside the diff with its `path:Lx` reference, so they can paste it into the "Finish your review" box.
 
-Submit only when the user explicitly asks, with the event they name. Pass `body` only when the pending review's `body` is empty; it can carry the findings in files outside the diff:
+Adding findings never submits the review. Before submitting, show the final pending comments and review body, or have the reviewer confirm they have read that exact draft on GitHub. Ask them to verify the findings and confirm submission with the event they name. If the draft changes after confirmation, confirm again. Pass `body` only when the pending review's `body` is empty; it can carry the marked findings in files outside the diff:
 
 ```bash
 gh api --method POST "repos/<owner>/<repo>/pulls/<n>/reviews/<id>/events" -f event=<COMMENT|APPROVE|REQUEST_CHANGES> [-F body=@"$TMP/body.md"]
