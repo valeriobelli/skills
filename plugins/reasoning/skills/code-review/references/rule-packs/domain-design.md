@@ -6,7 +6,7 @@ Apply each rule as part of the base charter lens it names; reviewers report find
 
 ## Simplification
 
-- **Earned abstractions:** a new interface or abstract type has a second real implementation, a test that substitutes it, or is the port that keeps domain code free of persistence or transport (see Domain dependencies); otherwise propose inlining the single implementation.
+- **Earned abstractions:** a new interface or abstract type has a second real implementation, a test that substitutes it, or is the port that keeps domain code free of the details Domain dependencies lists; otherwise propose inlining the single implementation.
 
 ## Architecture & Specs
 

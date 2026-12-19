@@ -8,7 +8,7 @@ Apply each rule as part of the base charter lens it names; reviewers report find
 
 - **Ambiguous outcome:** a call that times out may have succeeded remotely; check that what the caller does next (retry, report failure, roll back) is safe when the remote write already happened.
 - **Duplicate runs:** walk a message delivered twice or a job run twice step by step, name each side effect that repeats (charge, email, insert, outbound call), and the key or check that deduplicates it.
-- **Message outcomes:** each consumer outcome (success, retryable failure, permanent failure, undecodable message) ends in a deliberate acknowledge, requeue, or dead-letter, made in code or through the runtime's contract (an SQS-triggered Lambda acknowledges by returning and requeues by throwing or listing `batchItemFailures`). A catch that only logs leaves the message lost or redelivered forever.
+- **Message outcomes:** each consumer outcome (success, retryable failure, permanent failure, undecodable message) ends in a deliberate acknowledge, requeue, or dead-letter, made in code or through the runtime's contract (an SQS-triggered Lambda that throws requeues the whole batch, successes included; returned `batchItemFailures` requeue only those messages, and only when the event source mapping enables `ReportBatchItemFailures`). A catch that only logs leaves the message lost or redelivered forever.
 
 ## Performance
 
