@@ -1,8 +1,8 @@
 # User Interface Rule Pack
 
-Trigger: changed code renders a user interface, handles navigation or routing in a client, or manages client-side view state.
+Trigger: changed code renders, styles, or tests a user interface, handles navigation or routing in a client, or manages client-side view state.
 
-Apply each rule as part of the base charter lens it names, and report findings under that lens.
+Apply each rule as part of the base charter lens it names; reviewers report findings under that lens.
 
 ## Correctness & Types
 
@@ -13,7 +13,7 @@ Apply each rule as part of the base charter lens it names, and report findings u
 - **Specs & UX:** verify UI states against the specs too, including error/empty/loading feedback and accessibility: semantic roles, labels, keyboard/screen-reader usability.
 - **Target-appropriate design patterns:** check composition and leaf-level state subscriptions in component trees, and explicit state machines/unions when sheets/modals interact.
 - **Encapsulation & boundaries:** challenge wide pass-through prop interfaces; keep feature/business logic out of shared UI primitives.
-- **Codebase consistency:** use design-system tokens instead of hard-coded colors, spacing, typography, or breakpoints.
+- **Codebase consistency:** use design-system tokens or shared constants instead of hard-coded colors, spacing, typography, or breakpoints (a deliberate departure keeps the literal with a comment saying why).
 
 ## Performance
 
