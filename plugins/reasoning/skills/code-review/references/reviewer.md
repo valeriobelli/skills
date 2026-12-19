@@ -30,7 +30,7 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 
 ### 3. Correctness, Static Types & Runtime Boundaries
 
-- **State, edge, and lifecycle transitions:** trace empty, zero, boundary, loading, and error states, concurrency/race windows, and cleanup paths. For stateful flows, trace every entry point too: deep link, page refresh, back/forward navigation into a step that was skipped, and a signed-out or expired session.
+- **State, edge, and lifecycle transitions:** trace empty, zero, boundary, loading, and error states, concurrency/race windows, and cleanup paths. For stateful flows, trace every entry point too.
 - **Module-load purity:** flag side effects or time/random/environment reads (`Date.now()`, `Math.random()`, I/O) evaluated once at module import time when they must run per call.
 - **Formal type rigor (TypeScript & typed languages):**
   - Validate untrusted external data (HTTP responses, storage, URL params, `postMessage`, env vars) at the boundary with schemas/codecs/decoders instead of `as` type assertions or `any`.
@@ -40,18 +40,18 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 
 ### 4. System Design, Patterns & Spec Alignment
 
-- **Specs & UX:** verify behavior and UI states against the stated Acceptance Criteria, linked tickets, and design specs (including error/empty/loading feedback and accessibility: semantic roles, labels, keyboard/screen-reader usability). When the change has to decide a behavior the spec leaves open (whitespace-only input, the exact boundary of a limit, what a signed-out user sees), raise it as a question for product or QA instead of choosing a rule yourself.
+- **Specs & UX:** verify behavior against the stated Acceptance Criteria, linked tickets, and design specs. When the change has to decide a behavior the spec leaves open (whitespace-only input, the exact boundary of a limit, what a signed-out user sees), raise it as a question for product or QA instead of choosing a rule yourself.
 - **Locale & market assumptions:** in code that serves more than one country or language, flag hard-coded country, locale, currency, timezone, or phone/address formats; user-visible strings outside the translation system; sentences built by concatenating translated fragments (word order and plurals break) instead of one interpolated message; numbers, dates, and money formatted by hand instead of `Intl` or the workspace formatter; and layouts that assume left-to-right text or English string lengths.
 - **Cross-target code:** when a module runs on more than one target (server and client render, web and native, browser and Node, several apps sharing one package), check that every touched API, style property, route, and deep link exists on each target, e.g. `window` read during server render or a style the native renderer ignores.
 - **Flags, experiments & instrumentation:** read a feature flag or experiment assignment once at a boundary (a hook or function testable on its own) instead of scattering the check, keep every arm working and tested, and make removing the losing arm a single deletion. Tracking events fire once per user action from the handler that owns it (never per render), with names and properties that match the existing event schema.
-- **Target-appropriate design patterns:** check composition and leaf-level state subscriptions in component trees (React/UI), SOLID and dependency inversion in OOP/services, algebraic pipelines in FP, and explicit state machines/unions when multiple booleans or sheets/modals interact.
-- **Encapsulation & boundaries:** keep internal caches, mutable stores, state atoms, and helper types private to their owning module; challenge wide pass-through prop interfaces and new barrel exports; enforce one-way dependency flow (keep feature/business logic out of shared UI or platform primitives).
-- **Codebase consistency:** reuse canonical helpers, schemas, and error utilities already in the repository instead of introducing near-duplicates, and design-system tokens or shared constants instead of hard-coded colors, spacing, typography, breakpoints, or timeouts (a deliberate departure keeps the literal with a comment saying why); check sibling apps/configs when a shared convention changes.
+- **Target-appropriate design patterns:** check SOLID and dependency inversion in OOP/services, algebraic pipelines in FP, and explicit state machines/unions when multiple booleans interact.
+- **Encapsulation & boundaries:** keep internal caches, mutable stores, state atoms, and helper types private to their owning module; challenge new barrel exports; enforce one-way dependency flow (keep feature/business logic out of shared platform primitives).
+- **Codebase consistency:** reuse canonical helpers, schemas, and error utilities already in the repository instead of introducing near-duplicates, and shared constants instead of hard-coded timeouts (a deliberate departure keeps the literal with a comment saying why); check sibling apps/configs when a shared convention changes.
 
 ### 5. Performance, Scale & Cost
 
-- **Real bottlenecks:** flag N+1 queries, sequential network waterfalls where calls can run in parallel, unbounded loops or growing in-memory collections, recreating components inside render, subscribing high in a UI tree so small updates re-render whole screens/lists, redundant `async/await` wrappers allocating extra promises, and unthrottled telemetry/log storms or 100% sampling spikes.
-- **Skip unmeasured micro-optimizations:** leave cheap, linear in-render operations (filtering a handful of items, simple formatting, inline callbacks with no memoized child) alone. Recommend memoization (`useMemo`, `useCallback`, caches) only when the computation is demonstrably expensive, referential identity drives an effect/memoized subtree, or load requires it.
+- **Real bottlenecks:** flag N+1 queries, sequential network waterfalls where calls can run in parallel, unbounded loops or growing in-memory collections, redundant `async/await` wrappers allocating extra promises, and unthrottled telemetry/log storms or 100% sampling spikes.
+- **Skip unmeasured micro-optimizations:** leave cheap, linear operations (filtering a handful of items, simple formatting) alone. Recommend memoization or caches only when the computation is demonstrably expensive or load requires it.
 
 ### 6. Security & Dependency Discipline
 
@@ -61,7 +61,7 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 
 ### 7. Testing Quality
 
-- **Behavior over internals:** tests should exercise real user/caller behavior and accessible queries (`getByRole`, `getByLabelText`, `getByAltText`), render through the real providers, router, and locale/translation context via the test library's wrapper option, and mock only at process or network boundaries.
+- **Behavior over internals:** tests should exercise real user/caller behavior and mock only at process or network boundaries.
 - **False-green traps:** flag tests that mock internal child components or collaborators under test, including the codebase's own hooks, contexts, and providers ("artificial happy paths"), error boundaries that silently swallow thrown assertion targets, shared mutable state or unreset mocks leaking across tests, and zero-value tests worth deleting.
 - **What the test proves:** each title states the condition and the observable outcome and matches what the body asserts (flag titles that restate the function name, narrate implementation calls, or contradict the assertion). Expected values are written inline rather than recomputed with production logic or shared helpers, so a reader sees the expected output at a glance. Snapshots of whole style or object trees that churn on any refactor give way to targeted assertions.
 - **Missing regression coverage:** flag risky new branches, bug fixes, boundary parsers, or state transitions that lack a test proving they work and fail when broken, plus an untested default/initial state or flag/experiment arm.
