@@ -1,8 +1,8 @@
 # Public Contracts Rule Pack
 
-Trigger: changed code alters an API, event, message, command-line interface, or stored format that other code or people consume.
+Trigger: changed code alters an API, event, message, command-line interface, or stored format that another deployable, a published package, or people consume.
 
-Apply each rule as part of the base charter lens it names, and report findings under that lens.
+Apply each rule as part of the base charter lens it names; reviewers report findings under that lens.
 
 ## Correctness & Types
 
@@ -13,4 +13,4 @@ Apply each rule as part of the base charter lens it names, and report findings u
 
 - **Evolve before versioning:** flag a new version, endpoint, or event type where an optional field or an added value would do.
 - **Necessary surface:** every added or changed field, parameter, or event serves this PR's stated intent; once published, an unused field costs a breaking change to remove.
-- **Release notes:** the PR description lists new environment variables, migrations, affected consumers, flags, and the order to roll them out. Report a missing item as a PR-Level Note.
+- **Release notes:** for a PR target, the PR description lists new environment variables, migrations, affected consumers, flags, and the order to roll them out. Report a missing item as an `FYI`.

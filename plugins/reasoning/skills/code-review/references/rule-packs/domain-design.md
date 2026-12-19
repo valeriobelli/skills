@@ -1,12 +1,12 @@
 # Domain Design Rule Pack
 
-Trigger: changed code adds or moves business rules, introduces an abstraction, or changes which modules depend on which.
+Trigger: changed code adds or moves business rules, introduces an interface or abstract type, or makes domain code depend on persistence, transport, or framework code.
 
-Apply each rule as part of the base charter lens it names, and report findings under that lens. Use SOLID and named design patterns to find a problem, then state the finding as the concrete change, test, or operational task the design makes harder.
+Apply each rule as part of the base charter lens it names; reviewers report findings under that lens. Use SOLID and named design patterns to find a problem, then state the finding as the concrete change, test, or operational task the design makes harder.
 
 ## Simplification
 
-- **Earned abstractions:** a new interface or abstract type has a second real implementation or a test that substitutes it; otherwise propose inlining the single implementation.
+- **Earned abstractions:** a new interface or abstract type has a second real implementation, a test that substitutes it, or is the port that keeps domain code free of persistence or transport (see Domain dependencies); otherwise propose inlining the single implementation.
 
 ## Architecture & Specs
 
