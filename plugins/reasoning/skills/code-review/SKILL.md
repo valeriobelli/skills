@@ -117,6 +117,10 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
    - Otherwise → present a compact proposal (`Complexity: <tier> (<prodLoc> prod LOC, <testLoc> test, <generatedExcludedLoc> generated excluded[; promoted: <reason>]) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any reviewer or Falsifier subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
 
+### Step 2b — Select rule packs
+
+Each file in `references/rule-packs/` opens with a `Trigger:` line describing what changed code does. Read every trigger line, then `$DIFF_CMD --stat` and as many hunks and `UNTRACKED_FILES` as you need to tell what the changed code does. Select every pack whose trigger matches; when a trigger might match, select it. Keep a one-line reason per selected pack for the report.
+
 ### Step 3 — Spawn parallel read-only reviewers
 
 Read `references/reviewer.md` and dispatch all 2 (`Light`/`Standard`) or 3 (`Deep`) reviewers **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
@@ -127,9 +131,9 @@ Each reviewer prompt must contain:
 2. 2–4 sentence summary of PR intent, Acceptance Criteria, and any fetched ticket/design context.
 3. Paths of applicable `AGENTS.md` / `CLAUDE.md` files and of the tooling configs from Step 2.
 4. Diff stat summary (hand-written vs. generated files).
-5. The full instructions from `references/reviewer.md` (strictly read-only: no file edits, no git writes, no `gh` mutations).
+5. The full instructions from `references/reviewer.md` (strictly read-only: no file edits, no git writes, no `gh` mutations), followed by the full text of every rule pack selected in Step 2b. Every reviewer gets the same packs.
 
-**Inline fallback:** if subagent dispatch is unavailable in the current runtime (for example, inside another subagent), run the review passes sequentially inline using `references/reviewer.md` and `references/challenger.md`, and state the inline fallback in the report.
+**Inline fallback:** if subagent dispatch is unavailable in the current runtime (for example, inside another subagent), run the review passes sequentially inline using `references/reviewer.md`, the selected rule packs, and `references/challenger.md`, and state the inline fallback in the report.
 
 ### Step 4 — Blind normalization (Main thread — mandatory)
 
@@ -149,7 +153,7 @@ Read `references/challenger.md` and spawn **one** Falsifier subagent (with its r
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. PR intent / AC summary, hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).
-4. The full instructions from `references/challenger.md`.
+4. The full instructions from `references/challenger.md`, followed by the full text of every rule pack selected in Step 2b.
 
 Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake and left zero unverified claims.
 
@@ -162,7 +166,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    fi
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `Verdict`, `Not checked`) followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 4. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 
@@ -173,5 +177,6 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 - `scripts/sizing.mjs` — deterministic diff-sizing, mechanical-hunk, risk-signal, and scoped config helper run in Step 2.1.
 - `references/triage.md` — upgrade-only four-question checklist charter loaded in Step 2.3 only when `band === "grey"` and a cheaper `small` model is available.
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format.
+- `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.
