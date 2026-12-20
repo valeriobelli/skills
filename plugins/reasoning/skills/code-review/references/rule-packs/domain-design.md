@@ -1,6 +1,6 @@
 # Domain Design Rule Pack
 
-Trigger: changed code adds or moves business rules, introduces an interface or abstract type, or makes domain code depend on persistence, transport, or framework code.
+Trigger: changed code adds, changes, or moves business rules or a path that changes the state they govern, introduces an interface or abstract type that code implements, or makes domain code depend on persistence, transport, framework, or serialization code.
 
 Apply each rule as part of the base charter lens it names; reviewers report findings under that lens. Use SOLID and named design patterns to find a problem, then state the finding as the concrete change, test, or operational task the design makes harder.
 
