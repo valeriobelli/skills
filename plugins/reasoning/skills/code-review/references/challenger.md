@@ -25,8 +25,12 @@ For each candidate `[#id]`:
    - **KILL a `Nit`** if it proposes unmeasured micro-optimization (e.g., wrapping a tiny array `.filter`/`.map` or cheap primitive expression in `useMemo`/`useCallback` without a real referential or hot-path need), adds single-use indirection, renames a symbol whose current name does not mislead (it names the right kind of value, carries no ticket, experiment, flag, or vendor code that the symbol will outlive, and matches the product's language), or enforces formatting/style taste.
    - **KILL any candidate a configured tool already enforces.** Read (never run) the lint, format, and type-check configs you were given. A rule catches an issue before review only when it is on for that file (check `files` / `ignores`) and the diff does not suppress it; a suppression comment the diff adds is itself a candidate. When a style or consistency convention with no user-visible failure has no rule turned on, report it once per review as an `FYI` that names the rule that would automate it. This never lowers a candidate that breaks behavior, a market, a target, or a repo rule.
 4. **Enforce the design-finding gate.**
-   - A design finding is a pattern, layering, or principle critique that shows no current defect, spec, or repo-rule violation and is not a simplification the `Nit` gate already keeps. **KEEP** it only when it names a concrete change, test, or operational task this design makes harder, with evidence from this repository.
-   - **KILL a principle-only design finding** ("violates SRP", "should use a factory"). This gate never lowers a candidate that matches a `Critical` category in Step 2.
+   - A design finding criticises a pattern, a layering, or a principle, but shows no current defect, spec violation, or repo-rule violation.
+     - A simplification the `Nit` gate already keeps is not a design finding.
+   - **KEEP a design finding** only when it names a concrete change, test, or operational task this design makes harder, with evidence from this repository.
+     - Example: "adding a refund status means editing these four switches".
+   - **KILL a principle-only design finding** ("violates SRP", "should use a factory").
+     - This gate never lowers a candidate that matches a `Critical` category in Step 2.
 5. **Spot check PR-level gaps.**
    - While reading the touched files and PR diff stats, verify PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Add a finding only if backed by direct evidence.
 

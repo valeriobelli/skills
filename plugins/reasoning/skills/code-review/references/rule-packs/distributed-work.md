@@ -1,20 +1,33 @@
 # Distributed Work Rule Pack
 
-Trigger: changed code calls another service, publishes or consumes messages, schedules or runs background jobs, or retries an operation.
+Trigger: changed code does any of these: calls another service, publishes or consumes messages, schedules or runs a background job, retries an operation.
 
 Apply each rule as part of the base charter lens it names; reviewers report findings under that lens.
 
 ## Correctness & Types
 
-- **Ambiguous outcome:** a call that times out may have succeeded remotely; check that what the caller does next (retry, report failure, roll back) is safe when the remote write already happened.
-- **Duplicate runs:** walk a message delivered twice or a job run twice step by step, name each side effect that repeats (charge, email, insert, outbound call), and the key or check that deduplicates it.
-- **Message outcomes:** each consumer outcome (success, retryable failure, permanent failure, undecodable message) ends in a deliberate acknowledge, requeue, or dead-letter, made in code or through the runtime's documented contract. When the runtime decides the outcome, check what it does with a failure inside a batch (whole batch or only the failed messages) and any configuration that behavior depends on. A catch that only logs leaves the message lost or redelivered forever.
+- **Ambiguous outcome:** a call that times out may have succeeded remotely.
+  - Check that what the caller does next is safe when the remote write already happened.
+  - The caller may retry, report failure, or roll back.
+- **Duplicate runs:** walk a message delivered twice or a job run twice, step by step.
+  - Name each side effect that repeats: a charge, an email, an insert, an outbound call.
+  - Name the key or check that deduplicates it.
+- **Message outcomes:** end every consumer outcome in a deliberate acknowledge, requeue, or dead-letter.
+  - Outcomes: success, retryable failure, permanent failure, an undecodable message.
+  - Either the code makes that choice, or the runtime's documented contract does.
+  - When the runtime decides, check what it does with a failure inside a batch: the whole batch, or only the failed messages.
+  - Check any configuration that behaviour depends on.
+  - A catch that only logs leaves the message lost or redelivered forever.
 
 ## Performance
 
-- **Bounded calls:** every remote call has a timeout, retries are bounded and back off with jitter, and fan-out to many calls or jobs has a concurrency limit.
+- **Bounded calls:** every remote call has a timeout, and retries are bounded.
+  - Retries back off with jitter.
+  - Fan-out to many calls or jobs has a concurrency limit.
 
 ## Architecture & Specs
 
-- **Retry logging:** an attempt that will be retried logs below error level; only the final failed attempt logs an error, once, with the attempt count.
-- **Operability:** each failure path logs structured context (identifiers, attempt, the branch taken), and an operator can find the failed work and replay or recover it.
+- **Retry logging:** an attempt that will be retried logs below error level.
+  - Only the final failed attempt logs an error, once, with the attempt count.
+- **Operability:** each failure path logs structured context: identifiers, attempt, the branch taken.
+  - An operator can find the failed work, then replay or recover it.
