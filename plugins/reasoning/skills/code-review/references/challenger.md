@@ -17,8 +17,8 @@ For each candidate `[#id]`:
    - Read the target file around `file:line`. Paths listed in `UNTRACKED_FILES` are new files that do not appear in the diff; read them directly.
    - Trace callers, upstream validators, type definitions (e.g., branded/tuple types like `NonEmptyArray`, discriminated unions), and outer error/loading boundaries using `rg` / `grep` and `Read`.
    - **KILL the candidate** if callers, types, or guards already make the claimed failure impossible, or if the defect exists solely in untouched base code without being worsened by this change.
-   - **KEEP a correctness candidate** only when you can show it with a worked example (input, expected, actual) or a step-by-step failure sequence, and carry that example into the finding.
-   - **On a re-review** (`LAST_REVIEWED_SHA` given), KILL a non-`Critical` candidate on lines unchanged since that commit (`git diff LAST_REVIEWED_SHA..HEAD`).
+   - **KEEP a runtime or functional correctness candidate** only when you can show it with a worked example (input, expected, actual) or a step-by-step failure sequence, and carry that example into the finding; a structural, test, or repo-rule candidate carries the rule path plus the concrete drift or failure path instead.
+   - **On a re-review** (`LAST_REVIEWED_SHA` given), KILL a non-`Critical` candidate on lines unchanged since that commit (`git diff LAST_REVIEWED_SHA..HEAD`) unless this change newly reaches or worsens it; for a pattern finding, keep the changed instances and drop only the unchanged ones.
 2. **Verify external API, runtime, and framework claims against authoritative docs.**
    - Whenever a candidate claims an API is deprecated, recommends a platform/library primitive (e.g., `AbortController`, `Array.prototype.at`, React hooks/Compiler behavior, Node built-ins), or asserts third-party behavior, confirm it via `websearch` / `webfetch` against official documentation (MDN, React docs, Node docs, official package docs/changelogs) and check the repo's target runtime versions.
    - **KILL the candidate** if official docs contradict it or target runtimes do not support it cleanly. Never pass along unverified LLM-memory folklore; if network lookup is unavailable in the current environment, state that explicitly.
@@ -33,8 +33,8 @@ For each candidate `[#id]`:
      - Example: "adding a refund status means editing these four switches".
    - **KILL a principle-only design finding** ("violates SRP", "should use a factory").
      - This gate never lowers a candidate that matches a `Critical` category in Step 2.
-5. **Spot check PR-level gaps.**
-   - While reading the touched files and PR diff stats, verify PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Add a finding only if backed by direct evidence.
+5. **Verify PR-level notes and gaps.**
+   - While reading the touched files and PR diff stats, verify each passed `PR-Level Notes` item along with PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Keep only notes and findings backed by direct evidence, and render surviving notes in `PR-Level Notes` in Part A (omit the section when empty).
 
 ---
 
@@ -42,7 +42,7 @@ For each candidate `[#id]`:
 
 Assign every surviving finding to one of three categories:
 
-- **`Critical`** — _Must be fixed before merge._ Functional bugs, broken edge/error/loading states, breakage in one of the markets, locales, or targets the code serves, module-load impurity bugs, security/privacy/data-loss risks, boundary `as` casts / type holes masking runtime failures, leaked mutable internals violating encapsulation, a new helper duplicating an existing one, false-green tests that hide regressions, CI checks weakened without a stated reason, or direct spec/AC/repo-rule violations.
+- **`Critical`** — _Must be fixed before merge._ Functional bugs, broken edge/error/loading states, breakage in one of the markets, locales, or targets the code serves, module-load impurity bugs, security/privacy/data-loss risks, boundary `as` casts / type holes masking runtime failures, leaked mutable internals violating encapsulation, a duplicated helper whose copies have diverged or can drift without a stated reason, false-green tests that hide regressions, CI checks weakened without a stated reason (a comment next to the change, a commit message, or a linked ticket), or direct spec/AC/repo-rule violations.
 - **`Nit`** — _Minor, optional improvement._ The current code works, but a simpler, cleaner, or more idiomatic implementation exists (e.g., `items.at(-1)` on dynamic arrays, `AbortController` `{ signal }`, removing redundant `useEffect`/state ceremony or inferred type boilerplate, deleting tautological comments).
 - **`FYI`** — _Informational context or reminder for the future._ Non-blocking architectural notes, untracked workaround reminders (asking whether a board ticket exists), open product/QA questions where the spec leaves a behavior undecided, PR-sizing/splitting guidance for next time, or cross-app follow-up pointers.
 
@@ -106,13 +106,17 @@ Return two sections:
 3. `path/to/client.ts:L14`
    FYI: <1–2 plain sentences of context or a short question, e.g. asking if a workaround has a board ticket to link.>
 
+### PR-Level Notes
+
+- <Neutral note, e.g. PR sizing, concern mixing, a missing spec/ticket link, or missing proof the change works.>
+
 ---
 
 **Verdict:** <`Approve` | `Approve (optional nits)` | `Request changes — fix Critical #1..#K before merge`>
 **Not checked:** <One honest line naming anything that could not be verified.>
 ```
 
-_(Omit empty severity headings. Number findings continuously `1..N` across all groups so the human can say "post 1, 2, and 4".)_
+_(Omit empty headings, including `PR-Level Notes`. Number findings continuously `1..N` across all groups so the human can say "post 1, 2, and 4".)_
 
 ### Part B — Killed Candidates Audit (brief, for the human reviewer's visibility)
 
