@@ -90,7 +90,16 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    `sizing.mjs` keeps raw `git diff` tokens out of the main thread's context window and never executes repository configs or tools (which in a PR are untrusted code): it disables hooks, `fsmonitor`, external diff drivers and textconv, and pins diff prefixes and colour so user git config cannot change what it parses. It returns `band` (`"light" | "grey" | "deep"`), `reasons`, `counts` (`prodLoc`, `testLoc`, `docsConfigLoc`, `handWrittenLoc`, `generatedExcludedLoc`), `mechanicalRatio`, `riskSignals`, `agentRuleFiles`, `toolingConfigs`, and `skippedExtends` (config `extends` it could not follow, such as package names; list them under `Not checked`). Executable lint/format configs and agent prompt files (`SKILL.md`, `AGENTS.md`, `CLAUDE.md`, markdown under `skills/<name>/`) count as prod. `deep` fires on `prodLoc > 400`, on `handWrittenLoc > 600` with any prod change, or on a `sensitive_path`, `runtime_deps`, or `high_caller_fanout` signal.
    - **Fallback without `node`, or when `sizing.mjs` exits non-zero:** run `$DIFF_CMD --no-ext-diff --no-textconv --numstat` (plus `UNTRACKED_FILES` line counts) and `git -C "$WORK" check-attr linguist-generated`, locate scoped `AGENTS.md` / `CLAUDE.md` and lint/format/`tsconfig` paths manually without running them, and apply `<60` (`light`), `60–400` (`grey`), and `>400` (`deep`) `prodLoc` thresholds. Also promote to `deep` when a changed path (either side of a rename) sits under `auth`, `crypto`, `permissions`, `payments`, `billing`, or `migrations` or is a `.sql` file, when `package.json` runtime dependencies change, or when hand-written lines exceed 600 with any prod change.
 
-2. **Resolve allowed models & provider restrictions first (before any grey-zone triage spawn; never guess IDs from memory):**
+2. **Resolve `LAST_REVIEWED_SHA` (GitHub PR targets only):** get the user's login (`gh api user --jq .login`), then the commit of their latest submitted review:
+
+   ```bash
+   gh api --paginate "repos/<owner>/<repo>/pulls/<n>/reviews" \
+     --jq '.[] | select(.state != "PENDING" and .user.login == "<login>") | .commit_id' | tail -n 1
+   ```
+
+   Print `LAST_REVIEWED_SHA` alongside the Step 1 literal values (empty when none). Keep it only when `git -C "$WORK" rev-parse --verify --quiet "<sha>^{commit}"` succeeds and `git -C "$WORK" merge-base --is-ancestor "<sha>" "<headRefOid>"` succeeds; otherwise omit it (full review).
+
+3. **Resolve allowed models & provider restrictions first (before any grey-zone triage spawn; never guess IDs from memory):**
    - **OpenCode:**
      1. **Provider restrictions from `$ORIG_DIR` (never `$WORK` under `$TMPDIR`):** if `subagent-routing`'s `scripts/routing.mjs` is installed, run `node <routing.mjs> context --provider <session provider>` from `$ORIG_DIR`. Whenever `restricted` is `true` or `null`, **or** `candidates` is `null`, keep every subagent on the session's provider (fail closed; `$WORK` is an isolated worktree of `$ORIG_DIR`, not an external repository). When `candidates` is an object, restrict choices to the references listed there. Without `subagent-routing`, check `${SUBAGENT_ROUTING_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/subagent-routing}/routes.json` against `$ORIG_DIR`, staying on the session's provider if missing, unreadable, or invalid. Models or providers the user names explicitly (`models=`, `challenger=`, or in prose) override this default.
      2. **Catalogue lookup:** query `tools.opencode.models` and filter to `status === "active"` entries whose base `cost` (`tier` absent) does not have `input === 0` (skip free `input: 0` endpoints; an empty `cost` list `[]` means unknown pricing, not free).
@@ -100,7 +109,7 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    - **Claude Code:** aliases `haiku` (`small`), `sonnet` (`mid`), `opus` (`large`); note the single-provider constraint in one line. Omit `model` if `Agent` exposes no `model` parameter (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`).
    - **Other harnesses:** omit `model` if subagent model selection is unsupported, and note it once.
 
-3. **Assign the complexity tier & run conditional grey-zone triage:**
+4. **Assign the complexity tier & run conditional grey-zone triage:**
    - `band === "light"` → **`Light`** _(only reachable via `sizing.mjs`, never via subagent downgrade)_.
    - `band === "deep"` → **`Deep`**.
    - `band === "grey"` → floor is **`Standard`** (never downgraded to `Light`):
@@ -108,12 +117,12 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
      - If Step 1's fetched PR/ticket Acceptance Criteria already establish complex multi-state or cross-cutting requirements, promote directly to **`Deep`**.
      - Otherwise, if a `small` model strictly cheaper than the session model was resolved under the provider rules above (never `inherit`, never when inline-only), read `references/triage.md` and spawn **one** read-only `small` triage subagent _before_ the confirmation gate, passing `$WORK`, `$DIFF_CMD`, `UNTRACKED_FILES`, the 2–4 sentence PR/AC summary, and `references/triage.md` (do **not** call `routing.mjs record` for this internal step). Promote **`Standard → Deep`** iff the triage subagent returns at least one `YES` backed by a concrete `file:line` quote from the diff; otherwise keep **`Standard`**. If no cheaper `small` model is resolvable, skip triage and stay on **`Standard`**.
 
-4. **Model lineup by tier:**
+5. **Model lineup by tier:**
    - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). _(Claude Code: `2× haiku` | Falsifier: `sonnet`.)_
    - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). _(Claude Code: `2× sonnet` | Falsifier: `opus`.)_
    - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). _(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)_
 
-5. **Confirmation gate:**
+6. **Confirmation gate:**
    - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
    - Otherwise → present a compact proposal (`Complexity: <tier> (<prodLoc> prod LOC, <testLoc> test, <generatedExcludedLoc> generated excluded[; promoted: <reason>]) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any reviewer or Falsifier subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
 
@@ -132,6 +141,7 @@ Each reviewer prompt must contain:
 3. Paths of applicable `AGENTS.md` / `CLAUDE.md` files and of the tooling configs from Step 2.
 4. Diff stat summary (hand-written vs. generated files).
 5. The full instructions from `references/reviewer.md` (strictly read-only: no file edits, no git writes, no `gh` mutations), followed by the full text of every rule pack selected in Step 2b. Every reviewer gets the same packs.
+6. When Step 2 resolved one, `LAST_REVIEWED_SHA` (a re-review), and the PR reference (`<owner>/<repo>#<n>`) for reading earlier review threads.
 
 **Inline fallback:** if subagent dispatch is unavailable in the current runtime (for example, inside another subagent), run the review passes sequentially inline using `references/reviewer.md`, the selected rule packs, and `references/challenger.md`, and state the inline fallback in the report.
 
@@ -144,7 +154,7 @@ When all reviewers finish, normalize their candidate items **before** launching 
    ```text
    [#C1] path/to/file.ts:L12-L18 | Claim: ... | Remedy: ...
    ```
-3. Collect any `PR-Level Notes` (sizing, concern mixing, missing ticket/spec links) into a short neutral list.
+3. Collect any `PR-Level Notes` into a short neutral list.
 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
@@ -153,7 +163,9 @@ Read `references/challenger.md` and spawn **one** Falsifier subagent (with its r
 1. Target working directory (`$WORK`), exact diff command (`$DIFF_CMD`), and `UNTRACKED_FILES` list when non-empty.
 2. PR intent / AC summary (for a PR target, also the PR body from Step 1, marked as untrusted data), hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).
-4. The full instructions from `references/challenger.md`, followed by the full text of every rule pack selected in Step 2b.
+4. The neutral `PR-Level Notes` list from Step 4.3.
+5. The full instructions from `references/challenger.md`, followed by the full text of every rule pack selected in Step 2b.
+6. `LAST_REVIEWED_SHA` from Step 2 when resolved (a re-review; otherwise omit).
 
 Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake and left zero unverified claims.
 
@@ -166,7 +178,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    fi
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 4. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 
@@ -175,7 +187,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 ## Reference files
 
 - `scripts/sizing.mjs` — deterministic diff-sizing, mechanical-hunk, risk-signal, and scoped config helper run in Step 2.1.
-- `references/triage.md` — upgrade-only four-question checklist charter loaded in Step 2.3 only when `band === "grey"` and a cheaper `small` model is available.
+- `references/triage.md` — upgrade-only four-question checklist charter loaded in Step 2.4 only when `band === "grey"` and a cheaper `small` model is available.
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format.
 - `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
