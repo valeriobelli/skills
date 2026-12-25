@@ -81,7 +81,20 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
   - _Genuine "why" / workaround_ (yes, and a comment exists: an external constraint, upstream bug, or non-obvious trap) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
   - _Stale or misleading_ (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
   - _"Keep in sync" warning_ → recommend replacing prose with one shared definition or an automated drift test.
-- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. A refactor that adds a single-use helper, layer, or wrapper is not a cleanup; propose an extraction only when it removes duplication or branches. Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
+- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. A refactor that adds a single-use helper, layer, or wrapper is not a cleanup; propose an extraction only when it removes duplication or branches, or when a selected rule pack proposes that refactoring and the finding cites the pack and the cost it names (such as the part of a Long Method that cannot be tested or changed alone). Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
+
+### Fix-closure checklist
+
+The author will apply a proposed fix and the change will be reviewed again, so a fix these lenses would flag creates the next round's findings. Check the code every proposed fix adds or changes for:
+
+1. callers of any signature, return type, or contract it changes;
+2. a test that proves any branch or state it adds, and existing tests whose expected values it changes;
+3. where an error it catches or returns is handled and reported;
+4. translation keys for any user-visible string it adds;
+5. the reason a literal or workaround it adds needs under the comment question in Lens 8;
+6. the names it adds.
+
+Name every follow-on edit these checks find. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass these checks; check the follow-on edits once rather than re-checking their own follow-ons. When a fix fails a check, revise the fix or reduce it to the requirements it must meet; never raise a new finding against code that exists only in a proposed fix.
 
 ---
 
@@ -99,6 +112,6 @@ Return a concise markdown list of candidate findings (cap at the highest-leverag
 - **Proposed remedy:** <Concrete fix or named structural refactor, with a short code snippet when self-contained, plus every follow-on edit the fix needs (see below).>
 ```
 
-**Review the remedy, not only the diff.** The author will apply your remedy and the change will be reviewed again, so a remedy that these lenses would flag creates the next round's findings. Before you emit a remedy, check the code it adds or changes against the lenses and name the follow-on edits it needs: callers of a signature, return type, or contract it changes; the test that proves a branch or state it adds; where an error it catches or returns is handled and reported; translation keys for strings it adds; and the reason a literal or workaround it adds needs under the comment question in Lens 8.
+**Review the remedy, not only the diff.** Before you emit a remedy, run the fix-closure checklist at the end of the lenses on it and list the follow-on edits it finds in the remedy.
 
 Also append a `## PR-Level Notes` block (2–4 bullets max) covering PR sizing (hand-written vs. generated lines), concern mixing, missing spec/ticket links, or missing proof the change works (commands with their output, or a recording) if applicable.

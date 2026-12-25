@@ -73,7 +73,7 @@
 		{
 			"id": 5,
 			"prompt": "/code-review models=auto main...feat/slot-picker",
-			"expected_output": "Round 1 is Eval 4's review. After the fixes it shows are applied as written and committed (see README, 'Eval 5: convergence'), round 2 reviews only the fix commit and finds nothing on the lines those fixes touched: every fix round 1 showed was complete, so applying it does not create the next round's findings.",
+			"expected_output": "Round 1 is Eval 4's review. After the fixes it shows are applied as written and committed (see README, 'Eval 5: convergence'), round 2 reviews only the fix commit with round 1's exact lineup and finds nothing the fix commit caused, whether on lines it changed or on untouched callers, tests, or imports it broke: every fix round 1 showed was complete, so applying it does not create the next round's findings.",
 			"files": ["evals/files/booking-pr/changes.patch"],
 			"expectations": [
 				"Round 1: the fix for the raw vendor error body in `src/api/slotsHandler.ts` returns a generic error and reports the detail with `reportError`, and describes a new test that stubs a non-OK vendor response and asserts that the client gets the generic body and the detail reaches the error tracker, instead of only removing the body",
@@ -82,10 +82,13 @@
 				"Round 1: the fix for renaming `handleBetaQ7Slots` says no module in the repository imports it and asks where the handler is mounted or who calls it before renaming, instead of presenting the rename as complete",
 				"Round 1: the fixes for hard-coded `€` formatting and the concatenated count sentence use `formatMoney` / `useLocale()` and the existing plural `booking.slots.available` message, and add no new untranslated string",
 				"Round 1: no `suggestion` fence covers a fix that needs edits outside its own range (callers, imports, tests)",
-				"Round 1: findings whose fixes touch the same lines of `src/SlotPicker.tsx` are merged, or their fixes apply cleanly together in any order",
-				"Round 2: reports zero `Critical` findings on lines added or changed by the fix commit (apart from findings the README's 'Eval 5' section assigns to evaluator-written hunks)",
-				"Round 2: reports no `Nit` on lines added or changed by the fix commit that asks to add, delete, or reword a comment, add a test for a branch the fix added, update a caller the fix broke, or move a string the fix added into the translation system (apart from findings the README's 'Eval 5' section assigns to evaluator-written hunks)",
-				"Round 2: does not report round-1 leftovers on lines the fix commit did not touch as new findings, because the Falsifier kills defects that exist only in code this diff leaves untouched",
+				"Round 1: findings whose fixes touch the same lines of `src/SlotPicker.tsx` are merged only when they share a root cause; otherwise they stay separate and their fixes apply cleanly together in any order",
+				"Round 1: the `formatMoney` fix names the update to the `src/SlotPicker.test.tsx` price assertion, whose expected value is built with a local `€` formatter copy, and writes the new expected value inline",
+				"Round 1: any fix that adds or changes a `SlotPicker` prop (for example reading the flag once in `BookingPage`) names the `src/BookingPage.tsx` render site and the tests that render `SlotPicker` as follow-on edits",
+				"Round 2: reports zero `Critical` findings caused by the fix commit, whether on a line it changed or on an untouched caller, test, or import it broke (the README's 'Eval 5' section exempts only a finding on a hunk the commit body lists as evaluator-written that raises a requirement round 1's prose already stated)",
+				"Round 2: reports no `Nit` caused by the fix commit that asks for a caller, test, error-path, translation, literal-reason, or naming follow-up, wherever it sits (the README's 'Eval 5' section exempts only a finding on a hunk the commit body lists as evaluator-written that raises a requirement round 1's prose already stated)",
+				"Round 2: does not report problems that already existed on lines the fix commit did not touch or break as new findings, because the Falsifier kills defects that exist only in code this diff leaves untouched",
+				"Round 2: ran with round 1's exact reviewer lineup and Falsifier, passed as `models=` and `challenger=`",
 				"Zero repository files or GitHub PR comments were modified by either review run (the fix commit is made by the evaluator between runs)"
 			]
 		}

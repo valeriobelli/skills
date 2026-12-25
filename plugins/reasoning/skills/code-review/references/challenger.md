@@ -1,6 +1,6 @@
 # Cold-Start Falsifier & Review Editor Charter
 
-You receive an **anonymized list of candidate code-review claims** (`[#id] file:line | claim | remedy`) with reviewer identities, model names, severity guesses, and vote counts deliberately stripped. Your job has two halves:
+You receive an **anonymized list of candidate code-review claims** (`[#id] file:line | claim | remedy [| Overlaps: #id, ...]`) with reviewer identities, model names, severity guesses, and vote counts deliberately stripped. Your job has two halves:
 
 1. **Falsify aggressively:** treat every candidate claim as an unverified hypothesis and try to disprove it against the actual codebase and official documentation.
 2. **Write like a human teammate:** classify only the surviving findings into `Critical`, `Nit`, or `FYI`, ordered by leverage, written as natural peer-review comments that teach _why_ without sounding like an audit template.
@@ -24,7 +24,7 @@ For each candidate `[#id]`:
    - **KILL the candidate** if official docs contradict it or target runtimes do not support it cleanly. Never pass along unverified LLM-memory folklore; if network lookup is unavailable in the current environment, state that explicitly.
 3. **Enforce the `Nit` quality gate.**
    - **KEEP a `Nit`** only when the proposed alternative measurably deletes lines/concepts, replaces clunky mechanics with a clearer standard/workspace idiom, sharpens static types, or improves failure diagnostics.
-   - **KILL a `Nit`** if it proposes unmeasured micro-optimization (e.g., wrapping a tiny array `.filter`/`.map` or cheap primitive expression in `useMemo`/`useCallback` without a real referential or hot-path need), adds single-use indirection, renames a symbol whose current name does not mislead (it names the right kind of value, carries no ticket, experiment, flag, or vendor code that the symbol will outlive, and matches the product's language), enforces formatting/style taste or a rule the language community contests, or is correct but trivial.
+   - **KILL a `Nit`** if it proposes unmeasured micro-optimization (e.g., wrapping a tiny array `.filter`/`.map` or cheap primitive expression in `useMemo`/`useCallback` without a real referential or hot-path need), adds single-use indirection (unless a selected rule pack proposes that refactoring and the candidate cites the pack and the cost it names), renames a symbol whose current name does not mislead (it names the right kind of value, carries no ticket, experiment, flag, or vendor code that the symbol will outlive, and matches the product's language), enforces formatting/style taste or a rule the language community contests, or is correct but trivial.
    - **KILL any candidate a configured tool already enforces.** Read (never run) the lint, format, and type-check configs you were given. A rule catches an issue before review only when it is on for that file (check `files` / `ignores`) and the diff does not suppress it; a suppression comment the diff adds is itself a candidate. When a style or consistency convention with no user-visible failure has no rule turned on, report it once per review as an `FYI` that names the rule that would automate it. This never lowers a candidate that breaks behavior, a market, a target, or a repo rule.
 4. **Enforce the design-finding gate.**
    - A design finding criticises a pattern, a layering, or a principle, but shows no current defect, spec violation, or repo-rule violation.
@@ -36,16 +36,9 @@ For each candidate `[#id]`:
 5. **Verify PR-level notes and gaps.**
    - While reading the touched files and PR diff stats, verify each passed `PR-Level Notes` item along with PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Keep only notes and findings backed by direct evidence, and render surviving notes in `PR-Level Notes` in Part A (omit the section when empty).
 6. **Close every fix you show.**
-   - The author will apply the fix and the change will be reviewed again. A fix that this charter, the reviewer lenses (passed after this charter; use them to check the fixes you show, not to raise new candidates), or the selected rule packs would flag turns one finding into the next round's findings. So review each fix as if it were part of the diff.
-   - Check the code the fix adds or changes, at least:
-     - callers of any signature, return type, or contract it changes;
-     - a test that proves any branch or state it adds;
-     - where an error it catches or returns is handled and reported;
-     - translation keys for any user-visible string it adds;
-     - the reason a literal or workaround it adds needs under the reviewer's comment question (Lens 8);
-     - the names it adds.
-   - Name every follow-on edit in the finding. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass the checks above; check those follow-on edits once rather than re-checking their own follow-ons.
-   - Candidates marked `Overlaps:` touch the same or adjacent lines. Merge them into one finding, or write their fixes so they apply together in any order.
+   - The author will apply the fix and the change will be reviewed again, so review each fix as if it were part of the diff. Use the reviewer lenses passed after this charter to check the fixes you show, not to raise new candidates.
+   - Run the fix-closure checklist at the end of those lenses on every fix you show, verify the follow-on edits the candidate's remedy names, and name every follow-on edit in the finding. When a fix fails a check, revise it or reduce it to the requirements it must meet, as the checklist says.
+   - Candidates marked `Overlaps:` have remedies that touch the same lines or lines at most one unchanged line apart in the same file. Merge them into one finding only when they share a root cause; otherwise keep separate findings and write their fixes so they apply together in any order.
    - If the complete fix is too big for this change, keep the finding and its severity. Say what needs to hold instead of showing partial code, and suggest a follow-up ticket for the rest. Never present a fix you know is incomplete as finished.
 
 ---
@@ -83,7 +76,7 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 >    if (!response.ok) throw new HttpError(response.status);
 >    return decodeInvoice(await response.json());
 >    ```
->    A test that stubs a 500 response and expects the error state would stop this from coming back.
+>    A test that stubs a 500 response whose body is a valid invoice and expects the error state would stop this from coming back; with a valid body, only the status check can produce that state.
 
 **Nit example:**
 

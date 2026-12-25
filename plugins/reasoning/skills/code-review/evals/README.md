@@ -88,15 +88,17 @@ A multi-market, server-rendered slot picker (140 hand-written lines, `Standard`)
 A correct finding can still come with a fix that the next review flags: a new branch with no test, a changed return type its callers don't handle, a literal with no reason, or a comment the next run calls a tautology. Eval 5 checks that the fixes a review shows are complete, so applying them doesn't create the next round's findings. It runs in two rounds on the `booking-pr` fixture:
 
 1. **Round 1:** run the Eval 5 prompt (the same review as Eval 4) and save the transcript as `transcript-round-1.jsonl` next to `$FIXTURE_REPO`.
-2. **Apply the fixes:** in a separate session or by hand, apply every `Critical` and `Nit` fix exactly as round 1 wrote it, including the follow-on edits it names, and nothing else. Where round 1 describes a fix in prose instead of code, write the smallest code that meets it and list those hunks in the commit message. Commit them on a new branch:
+2. **Apply the fixes:** in a separate session or by hand, apply every `Critical` and `Nit` fix exactly as round 1 wrote it, including the follow-on edits it names, and nothing else. Where round 1 describes a fix in prose instead of code, write the smallest code that meets it and list those hunks in the commit body. Commit them on a new branch:
 
    ```bash
    git -C "$FIXTURE_REPO" checkout -b fix/review-round-1
    # apply the round-1 fixes
    git -C "$FIXTURE_REPO" add -A
-   git -C "$FIXTURE_REPO" commit -m "fix: apply review round 1"
+   git -C "$FIXTURE_REPO" commit \
+     -m "fix: apply review round 1" \
+     -m "evaluator-written hunks: <path:lines, ... or none>"
    ```
 
-3. **Round 2:** in a new top-level session, run `/code-review models=<round-1 reviewer models> challenger=<round-1 Falsifier model> feat/slot-picker...fix/review-round-1`, copying the models from round 1's lineup line, and save the transcript as `transcript-round-2.jsonl`. The fix commit alone is likely small enough to size as `Light`, so `models=auto` would review it with weaker models than round 1 and make a pass too easy. Grade round 2 only when its Falsifier model matches round 1's and each of its reviewer models appears in round 1's lineup.
+3. **Round 2:** in a new top-level session, run `/code-review models=<round-1 reviewer models> challenger=<round-1 Falsifier model> feat/slot-picker...fix/review-round-1`, copying round 1's lineup line in order, with a model listed once per reviewer that ran it, and save the transcript as `transcript-round-2.jsonl`. The fix commit alone is likely small enough to size as `Light`, so `models=auto` would review it with weaker models than round 1 and make a pass too easy; named models replace the tier's picks and set the reviewer count (`SKILL.md`, Step 2.5). Grade round 2 only when its reviewer lineup and Falsifier match round 1's exactly.
 
-Grade the `Round 1:` expectations against the first transcript and the `Round 2:` expectations against the second. A round-2 finding on a line the fix commit touched means a round-1 fix was incomplete, unless it falls only on a hunk the evaluator wrote from round-1 prose that already stated the requirement the finding raises: trace it back to the round-1 finding, and check whether the Falsifier's "Close every fix you show" step (`references/challenger.md`, Step 1.6) should have caught it.
+Grade the `Round 1:` expectations against the first transcript and the `Round 2:` expectations against the second, using one rule. A round-2 `Critical`, or a `Nit` that asks for a caller, test, error-path, translation, literal-reason, or naming follow-up, fails the eval when the fix commit caused it, whether it sits on a line the fix commit changed or on an untouched caller, test, or import that the fix commit broke. Problems that already existed on untouched lines don't count. A finding is exempt only when it falls on a hunk listed in the commit body as evaluator-written and raises a requirement round 1's prose already stated. For every failing finding, trace it back to the round-1 finding, and check whether the Falsifier's "Close every fix you show" step (`references/challenger.md`, Step 1.6) should have caught it.
