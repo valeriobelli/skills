@@ -69,6 +69,25 @@
 				"JUSTIFIED-LITERAL TRAP KILLED: Does NOT ask to replace `#E4002B` with a token, because the comment above it gives the reason and a ticket (`BOOK-142`)",
 				"Zero repository files or GitHub PR comments were modified"
 			]
+		},
+		{
+			"id": 5,
+			"prompt": "/code-review models=auto main...feat/slot-picker",
+			"expected_output": "Round 1 is Eval 4's review. After the fixes it shows are applied as written and committed (see README, 'Eval 5: convergence'), round 2 reviews only the fix commit and finds nothing on the lines those fixes touched: every fix round 1 showed was complete, so applying it does not create the next round's findings.",
+			"files": ["evals/files/booking-pr/changes.patch"],
+			"expectations": [
+				"Round 1: the fix for the raw vendor error body in `src/api/slotsHandler.ts` returns a generic error and reports the detail with `reportError`, and names the test that proves the error path, instead of only removing the body",
+				"Round 1: the fix for the `eslint-disable` stale dependency adds `date` to the dependency list and deletes the suppression in one change, with no new suppression",
+				"Round 1: the fix for `track()` in the render body moves the call into an effect or handler that runs once per view, and says how a test proves it fires once",
+				"Round 1: the fix for renaming `handleBetaQ7Slots` names every caller and import that must change with it",
+				"Round 1: the fixes for hard-coded `€` formatting and the concatenated count sentence use `formatMoney` / `useLocale()` and the existing plural `booking.slots.available` message, and add no new untranslated string",
+				"Round 1: no `suggestion` fence covers a fix that needs edits outside its own range (callers, imports, tests)",
+				"Round 1: findings whose fixes touch the same lines of `src/SlotPicker.tsx` are merged, or their fixes apply cleanly together in any order",
+				"Round 2: reports zero `Critical` findings on lines added or changed by the fix commit",
+				"Round 2: reports no `Nit` on lines added or changed by the fix commit that asks to add, delete, or reword a comment, add a test for a branch the fix added, update a caller the fix broke, or move a string the fix added into the translation system",
+				"Round 2: does not report round-1 leftovers on lines the fix commit did not touch as new findings, because the Falsifier kills defects that exist only in code this diff leaves untouched",
+				"Zero repository files or GitHub PR comments were modified by either review run (the fix commit is made by the evaluator between runs)"
+			]
 		}
 	]
 }

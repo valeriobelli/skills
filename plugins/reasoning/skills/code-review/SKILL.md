@@ -152,9 +152,11 @@ When all reviewers finish, normalize their candidate items **before** launching 
 1. Cluster candidates that point to the same root issue (`file:line` or shared cause) into a single entry.
 2. **Strip all anchoring signals:** remove reviewer/model names, remove agreement counts (never write "flagged by 3/3 reviewers"), remove reviewer severity guesses, and strip persuasive prose down to a neutral 1–2 sentence factual claim plus the concrete proposed remedy:
    ```text
-   [#C1] path/to/file.ts:L12-L18 | Claim: ... | Remedy: ...
+   [#C1] path/to/file.ts:L12-L18 | Claim: ... | Remedy: ... [| Overlaps: #C4]
    ```
+   Keep the follow-on edits each remedy names (callers, tests, translation keys). Add `Overlaps:` when two remaining entries' remedies touch the same or adjacent lines, so the Falsifier checks that their fixes apply together.
 3. Collect any `PR-Level Notes` into a short neutral list.
+4. Keep the largest `Omitted: <N>` any reviewer reported as the left-out count for Step 6 (reviewers often leave out the same items, so adding them up overstates it; zero when none reported).
 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
@@ -167,7 +169,7 @@ Read `references/challenger.md` and spawn **one** Falsifier subagent (with its r
 5. The full instructions from `references/challenger.md`, followed by the full text of every rule pack selected in Step 2b.
 6. `LAST_REVIEWED_SHA` from Step 2 when resolved (a re-review; otherwise omit).
 
-Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake and left zero unverified claims.
+Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake, left zero unverified claims, and showed no fix that leaves a caller, test, or error path unhandled (its Step 1.6).
 
 ### Step 6 — Clean up, present findings & handle opt-in GitHub posting
 
@@ -178,7 +180,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    fi
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: <N> lower-leverage reviewer candidates; another run may raise them.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 4. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 

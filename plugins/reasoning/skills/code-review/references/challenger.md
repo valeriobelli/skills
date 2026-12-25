@@ -35,6 +35,18 @@ For each candidate `[#id]`:
      - This gate never lowers a candidate that matches a `Critical` category in Step 2.
 5. **Verify PR-level notes and gaps.**
    - While reading the touched files and PR diff stats, verify each passed `PR-Level Notes` item along with PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Keep only notes and findings backed by direct evidence, and render surviving notes in `PR-Level Notes` in Part A (omit the section when empty).
+6. **Close every fix you show.**
+   - The author will apply the fix and the change will be reviewed again. A fix that this charter, the reviewer lenses, or the selected rule packs would flag turns one finding into the next round's findings. So review each fix as if it were part of the diff.
+   - Check the code the fix adds or changes, at least:
+     - callers of any signature, return type, or contract it changes;
+     - a test that proves any branch or state it adds;
+     - where an error it catches or returns is handled and reported;
+     - translation keys for any user-visible string it adds;
+     - the reason a literal or workaround it adds needs under the reviewer's comment question (Lens 8);
+     - the names it adds.
+   - Name every follow-on edit in the finding. A fix is complete when another run of this review on the fixed code would flag nothing on the lines the fix touches.
+   - Candidates marked `Overlaps:` touch the same or adjacent lines. Merge them into one finding, or write their fixes so they apply together in any order.
+   - If the complete fix is too big for this change, keep the finding and its severity. Say what needs to hold instead of showing partial code, and suggest a follow-up ticket for the rest. Never present a fix you know is incomplete as finished.
 
 ---
 
@@ -59,18 +71,19 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 - **Ask only when the answer matters.** If a material concern depends on missing context, use `FYI: Question (non-blocking):` and ask for the specific fact that would settle it. Do not present it as a verified defect or phrase a required change as an optional question. When the code itself needed explaining, ask for clearer code or a comment rather than an answer in the thread. Drop preference-only feedback. Calibrate the wording to the evidence ([RFD 801](https://rfd.shared.oxide.computer/rfd/0801#_empathy), [`write-it-normal`](https://github.com/hawkw/prompts/blob/main/skills/write-it-normal/SKILL.md)).
 - **Scale length to severity:** a 1-line `Nit` gets **one or two short sentences** plus the code block; a `Critical` gets one tight paragraph naming the concrete failure condition and why the rule applies to this code, citing the caller/rule path or the exact docs section (never a multi-topic page, [AutoCommenter](https://arxiv.org/abs/2405.13565)) so the author learns the principle, followed by the fix. Beyond the label, say in words how strongly you hold the view (`I wouldn't merge this until…`, `no strong opinion`).
 - **One finding per pattern:** when the same mistake repeats, write one finding that cites 2–3 instances and asks for the pattern to be fixed throughout.
-- **Committable `suggestion` discipline:** use a `suggestion` fence _only_ when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports, unused variables, or follow-up edits elsewhere in the file. Use a standard language-tagged block (`ts`, `tsx`, `bash`, etc.) whenever a change touches multiple locations.
+- **Committable `suggestion` discipline:** use a `suggestion` fence _only_ when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports, unused variables, or follow-up edits anywhere else (in the file, its callers, or its tests). Use a standard language-tagged block (`ts`, `tsx`, `bash`, etc.) whenever a change touches multiple locations.
 
 ### Examples of target voice
 
 **Critical example:**
 
 > 1. `src/api/invoiceClient.ts:L22-L24`
->    Critical: `fetch` doesn't reject on 4xx/5xx statuses ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch)), so casting `response.json() as Invoice` stores a 500 error body as an invoice and the totals row renders `NaN`. `src/api/decoders.ts` already exports `decodeInvoice`, so we can decode before storing:
+>    Critical: `fetch` doesn't reject on 4xx/5xx statuses ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch)), so casting `response.json() as Invoice` stores a 500 error body as an invoice and the totals row renders `NaN`. `src/api/decoders.ts` already exports `decodeInvoice`, `src/api/errors.ts` exports `HttpError`, and `useInvoice` already shows its error state and reports to the error tracker when this function throws, so throwing keeps the return type and every caller as they are:
 >    ```ts
->    if (!response.ok) return null;
+>    if (!response.ok) throw new HttpError(response.status);
 >    return decodeInvoice(await response.json());
 >    ```
+>    A test that stubs a 500 response and expects the error state would stop this from coming back.
 
 **Nit example:**
 
