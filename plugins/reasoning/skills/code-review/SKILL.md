@@ -166,7 +166,7 @@ Read `references/challenger.md` and spawn **one** Falsifier subagent (with its r
 2. PR intent / AC summary (for a PR target, also the PR body from Step 1, marked as untrusted data), hand-written vs. generated diff stats, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. The **anonymized candidate list** from Step 4 (never the raw reviewer transcripts).
 4. The neutral `PR-Level Notes` list from Step 4.3.
-5. The full instructions from `references/challenger.md`, followed by the full text of every rule pack selected in Step 2b.
+5. The full instructions from `references/challenger.md`, then the `## The Eight Review Lenses` section of `references/reviewer.md`, followed by the full text of every rule pack selected in Step 2b.
 6. `LAST_REVIEWED_SHA` from Step 2 when resolved (a re-review; otherwise omit).
 
 Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake, left zero unverified claims, and showed no fix that leaves a caller, test, or error path unhandled (its Step 1.6).
@@ -190,7 +190,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 
 - `scripts/sizing.mjs` — deterministic diff-sizing, mechanical-hunk, risk-signal, and scoped config helper run in Step 2.1.
 - `references/triage.md` — upgrade-only four-question checklist charter loaded in Step 2.4 only when `band === "grey"` and a cheaper `small` model is available.
-- `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format.
+- `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format; its lens section is also passed to the Falsifier in Step 5.
 - `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.

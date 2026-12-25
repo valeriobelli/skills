@@ -36,7 +36,7 @@ For each candidate `[#id]`:
 5. **Verify PR-level notes and gaps.**
    - While reading the touched files and PR diff stats, verify each passed `PR-Level Notes` item along with PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Keep only notes and findings backed by direct evidence, and render surviving notes in `PR-Level Notes` in Part A (omit the section when empty).
 6. **Close every fix you show.**
-   - The author will apply the fix and the change will be reviewed again. A fix that this charter, the reviewer lenses, or the selected rule packs would flag turns one finding into the next round's findings. So review each fix as if it were part of the diff.
+   - The author will apply the fix and the change will be reviewed again. A fix that this charter, the reviewer lenses (passed after this charter; use them to check the fixes you show, not to raise new candidates), or the selected rule packs would flag turns one finding into the next round's findings. So review each fix as if it were part of the diff.
    - Check the code the fix adds or changes, at least:
      - callers of any signature, return type, or contract it changes;
      - a test that proves any branch or state it adds;
@@ -44,7 +44,7 @@ For each candidate `[#id]`:
      - translation keys for any user-visible string it adds;
      - the reason a literal or workaround it adds needs under the reviewer's comment question (Lens 8);
      - the names it adds.
-   - Name every follow-on edit in the finding. A fix is complete when another run of this review on the fixed code would flag nothing on the lines the fix touches.
+   - Name every follow-on edit in the finding. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass the checks above; check those follow-on edits once rather than re-checking their own follow-ons.
    - Candidates marked `Overlaps:` touch the same or adjacent lines. Merge them into one finding, or write their fixes so they apply together in any order.
    - If the complete fix is too big for this change, keep the finding and its severity. Say what needs to hold instead of showing partial code, and suggest a follow-up ticket for the rest. Never present a fix you know is incomplete as finished.
 
