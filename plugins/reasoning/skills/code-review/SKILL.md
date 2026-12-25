@@ -174,14 +174,14 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 
 ### Step 5b — Close the fixes together
 
-Skip this step when Part A has no `Critical` or `Nit`. Otherwise read `references/closer.md` and spawn **one** closure subagent on the Falsifier's model, passing:
+Skip this step when Part A has no `Critical` or `Nit`. Otherwise read `references/closer.md` and spawn **one** closure subagent (with the Falsifier's resolved `model` passed explicitly, as in Step 5), passing:
 
 1. `$WORK`, `$DIFF_CMD`, and `UNTRACKED_FILES` when non-empty.
 2. The intent summary, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. Part A, unchanged.
 4. The full instructions from `references/closer.md`, then the `### Fix-closure checklist` section of `references/reviewer.md`.
 
-Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` text to the finding's follow-on sentence (or as that sentence, dropping what the finding already says; skip `none`), then its `Tests:` line. **Gate:** every `Critical` and `Nit` must end with a `Tests:` line. If the closer left any out, send it the missing numbers once; render any still missing as `Tests: not named by this review`. Never let the merge change a finding's claim, severity, or numbering.
+Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` text to the finding's follow-on sentence (or as that sentence, dropping what the finding already says; skip `none`), then its `Tests:` line. When a finding's fix is a `suggestion` fence and its `Follow-on:` names an edit outside the fenced lines, or its `Tests:` line changes an existing test, turn that fence into a language-tagged block. **Gate:** every `Critical` and `Nit` must end with a `Tests:` line. If the closer left any out, send it the missing numbers once; render any still missing as `Tests: not named by this review`. Never let the merge change a finding's claim, severity, or numbering.
 
 ### Step 6 — Clean up, present findings & handle opt-in GitHub posting
 
