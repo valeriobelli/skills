@@ -1,6 +1,6 @@
 # Evals
 
-Behaviour evals for `code-review` live in `evals.json`, backed by reproducible git fixtures in `files/checkout-pr/` (Evals 1–2) and `files/booking-pr/` (Evals 4–5).
+Behaviour evals for `code-review` live in `evals.json`, backed by reproducible git fixtures in `files/checkout-pr/` (Evals 1–2) and `files/booking-pr/` (Evals 4–5), with Eval 6 also on `checkout-pr`.
 
 ## Why top-level sessions are required
 
@@ -108,3 +108,14 @@ Grade the `Round 1:` expectations against the first transcript and the `Round 2:
 - **Decision:** it falls on a choice round 1 left to the author or product and named the risk the finding raises. These don't fail the eval.
 
 For every **Skill** finding, trace it back to the round-1 finding, and check whether the Falsifier's Step 1.6 (`references/challenger.md`) or the closure pass (`references/closer.md`, `SKILL.md` Step 5b) should have caught it.
+
+## Eval 6: review log
+
+Eval 6 checks that a later run on the same branch reviews only what changed and keeps earlier decisions, without any GitHub review. It runs on the `checkout-pr` fixture:
+
+1. **Run 1:** run the Eval 6 prompt and save the transcript as `transcript-run-1.jsonl`. Then read `$(git -C "$FIXTURE_REPO" rev-parse --path-format=absolute --git-common-dir)/code-review/feat-discount-summary.md`.
+2. **Change one line:** on `feat/discount-summary`, change one line in a file the review did not flag and commit it.
+3. **Run 2:** in a new top-level session, run the same prompt again and save `transcript-run-2.jsonl`. Read the log again.
+4. **Run 3:** create a commit on a new branch off `main` (`git -C "$FIXTURE_REPO" switch -c scratch main && git -C "$FIXTURE_REPO" commit --allow-empty -m scratch`), switch back to `feat/discount-summary`, run `/code-review since=<that commit> main...feat/discount-summary`, and check that it stops.
+
+Grade the `Run 1:`, `Run 2:`, and `Run 3` expectations against the matching transcript and log.
