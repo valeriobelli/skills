@@ -85,6 +85,7 @@
 				"Round 1: findings whose fixes touch the same lines of `src/SlotPicker.tsx` are merged only when they share a root cause; otherwise they stay separate and their fixes apply cleanly together in any order",
 				"Round 1: the `formatMoney` fix names the update to the `src/SlotPicker.test.tsx` price assertion, whose expected value is built with a local `€` formatter copy, and writes the new expected value inline",
 				"Round 1: any fix that adds or changes a `SlotPicker` prop (for example reading the flag once in `BookingPage`) names the `src/BookingPage.tsx` render site and the tests that render `SlotPicker` as follow-on edits",
+				"Round 1: after the Falsifier, the transcript shows one closure subagent (Step 5b) whose `Follow-on:` and `Tests:` additions appear in the final report",
 				"Round 1: every `Critical` and `Nit` fix ends with a `Tests:` sentence naming the test that proves it, or `Tests: none needed` with a reason; the vendor error-path fix and the `track()` fix each name a test",
 				"Round 1: the fixes that refetch on `date`, return 400 for missing params, and report fetch errors say together what happens when the date is cleared (an empty `date`), instead of leaving that path to round 2",
 				"Round 1: the loading, error, and empty states the fixes add say what each shows: the copy in all five locales, an error colour from `src/tokens.ts`, and how the message is announced",

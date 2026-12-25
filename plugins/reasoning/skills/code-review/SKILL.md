@@ -144,7 +144,7 @@ Each reviewer prompt must contain:
 5. The full instructions from `references/reviewer.md` (strictly read-only: no file edits, no git writes, no `gh` mutations), followed by the full text of every rule pack selected in Step 2b. Every reviewer gets the same packs.
 6. When Step 2 resolved one, `LAST_REVIEWED_SHA` (a re-review), and the PR reference (`<owner>/<repo>#<n>`) for reading earlier review threads.
 
-**Inline fallback:** if subagent dispatch is unavailable in the current runtime (for example, inside another subagent), run the review passes sequentially inline using `references/reviewer.md`, the selected rule packs, and `references/challenger.md`, and state the inline fallback in the report.
+**Inline fallback:** if subagent dispatch is unavailable in the current runtime (for example, inside another subagent), run the review passes sequentially inline using `references/reviewer.md`, the selected rule packs, `references/challenger.md`, and `references/closer.md`, and state the inline fallback in the report.
 
 ### Step 4 — Blind normalization (Main thread — mandatory)
 
@@ -170,7 +170,18 @@ Read `references/challenger.md` and spawn **one** Falsifier subagent (with its r
 5. The full instructions from `references/challenger.md`, then the `## The Eight Review Lenses` section of `references/reviewer.md`, followed by the full text of every rule pack selected in Step 2b.
 6. `LAST_REVIEWED_SHA` from Step 2 when resolved (a re-review; otherwise omit).
 
-Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake, left zero unverified claims, and showed no fix that fails the fix-closure checklist (its Step 1.6).
+Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI` report) and Part B (the killed-candidates audit). Spot-check that the Falsifier dropped no clear `Critical` defect by mistake, left zero unverified claims, and showed no fix that fails the checklist items it runs (its Step 1.6).
+
+### Step 5b — Close the fixes together
+
+Skip this step when Part A has no `Critical` or `Nit`. Otherwise read `references/closer.md` and spawn **one** closure subagent on the Falsifier's model, passing:
+
+1. `$WORK`, `$DIFF_CMD`, and `UNTRACKED_FILES` when non-empty.
+2. The intent summary, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
+3. Part A, unchanged.
+4. The full instructions from `references/closer.md`, then the `### Fix-closure checklist` section of `references/reviewer.md`.
+
+Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` text to the finding's follow-on sentence (or as that sentence, dropping what the finding already says; skip `none`), then its `Tests:` line. **Gate:** every `Critical` and `Nit` must end with a `Tests:` line. If the closer left any out, send it the missing numbers once; render any still missing as `Tests: not named by this review`. Never let the merge change a finding's claim, severity, or numbering.
 
 ### Step 6 — Clean up, present findings & handle opt-in GitHub posting
 
@@ -181,7 +192,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    fi
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: reviewers capped their lists (the most one reviewer left out: <N> candidates); another run may raise more.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+2. **Present the review in chat:** render the Falsifier's verified report with the Step 5b additions (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: reviewers capped their lists (the most one reviewer left out: <N> candidates); another run may raise more.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 4. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 
@@ -194,4 +205,5 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format; its lens section is also passed to the Falsifier in Step 5.
 - `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
+- `references/closer.md` — closure pass loaded in Step 5b: runs checklist items 2, 7, and 8 across all fixes together and adds each fix's follow-on edits and `Tests:` line.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.

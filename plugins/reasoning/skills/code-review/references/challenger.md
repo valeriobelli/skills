@@ -37,7 +37,7 @@ For each candidate `[#id]`:
    - While reading the touched files and PR diff stats, verify each passed `PR-Level Notes` item along with PR sizing (excluding `linguist-generated` files, lockfiles, and snapshots), concern mixing (refactoring bundled with new behavior), AC/spec alignment, and untracked workaround comments. Keep only notes and findings backed by direct evidence, and render surviving notes in `PR-Level Notes` in Part A (omit the section when empty).
 6. **Close every fix you show.**
    - The author will apply the fix and the change will be reviewed again, so review each fix as if it were part of the diff. Judge candidates and check the fixes you show by the reviewer lenses passed after this charter, including their tie-breakers; never use them to raise new candidates.
-   - Run the fix-closure checklist at the end of those lenses on every fix you show, verify the follow-on edits the candidate's remedy names, and name every follow-on edit in the finding. Run item 8 across every fix you show for the same flow, not only fixes marked `Overlaps:`. End every `Critical` or `Nit` fix with a `Tests:` sentence naming the new or changed test that proves it, or `Tests: none needed` with the reason. When a fix fails a check, revise it or reduce it to the requirements it must meet, as the checklist says.
+   - Run items 1, 3, 4, 5, and 6 of the fix-closure checklist at the end of those lenses on every fix you show, verify the follow-on edits the candidate's remedy names, and name every follow-on edit in the finding. A separate closure pass runs items 2, 7, and 8 across all your fixes after you and adds the `Tests:` line, so leave those to it. When a fix fails a check, revise it or reduce it to the requirements it must meet, as the checklist says.
    - Candidates marked `Overlaps:` have remedies that touch the same lines or lines at most one unchanged line apart in the same file. Merge them into one finding only when they share a root cause; otherwise keep separate findings and write their fixes so they apply together in any order.
    - If the complete fix is too big for this change, keep the finding and its severity. Say what needs to hold instead of showing partial code, and suggest a follow-up ticket for the rest. Never present a fix you know is incomplete as finished.
 
@@ -62,7 +62,7 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 - **Natural prose, no form labels:** weave _what happens_ and _why it matters_ into plain conversational sentences. Do **not** emit `- **Why:**` / `- **Fix:**` sub-bullets, bolded keyword summaries, bulleted mini-essays where two sentences work, em-dash chains, or filler words (`crucial`, `moreover`, `delve`, `leverage`, `ensure`, `"It's worth noting"`).
 - **Lead with the consequence.** State what happens and when, then say what needs to hold. Offer a fix if useful, but leave the implementation to the author ([RFD 113](https://rfd.shared.oxide.computer/rfd/0113#_values_in_determination)). For an open design trade-off, lay out 2–3 options with their costs instead of prescribing one.
 - **Ask only when the answer matters.** If a material concern depends on missing context, use `FYI: Question (non-blocking):` and ask for the specific fact that would settle it. Do not present it as a verified defect or phrase a required change as an optional question. When the code itself needed explaining, ask for clearer code or a comment rather than an answer in the thread. Drop preference-only feedback. Calibrate the wording to the evidence ([RFD 801](https://rfd.shared.oxide.computer/rfd/0801#_empathy), [`write-it-normal`](https://github.com/hawkw/prompts/blob/main/skills/write-it-normal/SKILL.md)).
-- **Scale length to severity:** a 1-line `Nit` gets **one or two short sentences** plus the code block; a `Critical` gets one tight paragraph naming the concrete failure condition and why the rule applies to this code, citing the caller/rule path or the exact docs section (never a multi-topic page, [AutoCommenter](https://arxiv.org/abs/2405.13565)) so the author learns the principle, followed by the fix. Beyond the label, say in words how strongly you hold the view (`I wouldn't merge this until…`, `no strong opinion`). Follow-on edits named under Step 1.6 go in one short sentence after the code block, followed by the `Tests:` sentence; neither counts toward these limits.
+- **Scale length to severity:** a 1-line `Nit` gets **one or two short sentences** plus the code block; a `Critical` gets one tight paragraph naming the concrete failure condition and why the rule applies to this code, citing the caller/rule path or the exact docs section (never a multi-topic page, [AutoCommenter](https://arxiv.org/abs/2405.13565)) so the author learns the principle, followed by the fix. Beyond the label, say in words how strongly you hold the view (`I wouldn't merge this until…`, `no strong opinion`). Follow-on edits named under Step 1.6 go in one short sentence after the code block and don't count toward these limits.
 - **One finding per pattern:** when the same mistake repeats, write one finding that cites 2–3 instances and asks for the pattern to be fixed throughout.
 - **Committable `suggestion` discipline:** use a `suggestion` fence _only_ when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports, unused variables, or follow-up edits anywhere else (in the file, its callers, or its tests). Use a standard language-tagged block (`ts`, `tsx`, `bash`, etc.) whenever a change touches multiple locations.
 
@@ -76,7 +76,6 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 >    if (!response.ok) throw new HttpError(response.status);
 >    return decodeInvoice(await response.json());
 >    ```
->    Tests: a test that stubs a 500 response whose body is a valid invoice and expects the error state; with a valid body, only the status check can produce that state.
 
 **Nit example:**
 
@@ -85,7 +84,6 @@ Write every surviving finding as a **copy-paste-ready PR comment from a senior t
 >    ```suggestion
 >    const lastItem = items.at(-1)
 >    ```
->    Tests: none needed, since the value and behavior don't change.
 
 ---
 
@@ -101,12 +99,12 @@ Return two sections:
 ### Critical
 
 1. `path/to/file.ts:L10-L15`
-   Critical: <Natural teammate prose explaining what breaks and why (with doc/caller links where helpful), followed by the code fix or `suggestion` block, then `Tests: <the test that proves the fix>`.>
+   Critical: <Natural teammate prose explaining what breaks and why (with doc/caller links where helpful), followed by the code fix or `suggestion` block.>
 
 ### Nit
 
 2. `path/to/other.tsx:L30-L36`
-   Nit: <1–2 plain sentences explaining why the alternative is simpler or clearer, followed by the code/suggestion block, then `Tests: <test, or none needed and why>`.>
+   Nit: <1–2 plain sentences explaining why the alternative is simpler or clearer, followed by the code/suggestion block.>
 
 ### FYI
 
