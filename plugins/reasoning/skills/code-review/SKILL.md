@@ -121,10 +121,10 @@ Fetch any linked external context (GitHub issue via `gh issue view`, Asana/Linea
    - **`Light` (`2 + 1` light):** **2 reviewers** (`small` across distinct families) + **1 Falsifier** (`mid`). _(Claude Code: `2× haiku` | Falsifier: `sonnet`.)_
    - **`Standard` (`2 + 1`):** **2 reviewers** (`mid` across distinct families) + **1 Falsifier** (`large`). _(Claude Code: `2× sonnet` | Falsifier: `opus`.)_
    - **`Deep` (`3 + 1` strong):** **3 reviewers** (`mid`/`large` across distinct families, `#high` variant where supported) + **1 Falsifier** (top-reasoning `large`, `#high` variant where supported). _(Claude Code: `2× sonnet` + `opus` | Falsifier: `opus`.)_
-   - **Named models win over the tier's picks:** an explicit `models=<list>` replaces the tier's reviewers in the listed order, and its length sets the reviewer count (a model listed twice runs twice); `challenger=<model>` replaces the tier's Falsifier. The tier still decides whatever the user did not name.
+   - **Named models win over the tier's picks:** reviewer models the user names, in `models=<list>` or in prose, replace the tier's reviewers in the order given, and their number sets the reviewer count (a model named twice runs twice); a Falsifier model named in `challenger=<model>` or in prose replaces the tier's Falsifier. The tier still decides whatever the user did not name. When prose leaves a model's role or the reviewer count unclear, treat the lineup as not named and use the confirmation gate below.
 
 6. **Confirmation gate:**
-   - If the user named models (`models=...`, `challenger=...`, or in prose), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line and proceed immediately.
+   - If the user named models (`models=...`, `challenger=...`, or in prose that Step 2.5 could turn into a lineup), passed `models=auto`, or the session is non-interactive/headless → announce the resolved lineup + complexity tier in one line (`Complexity: <tier> → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>`) and proceed immediately.
    - Otherwise → present a compact proposal (`Complexity: <tier> (<prodLoc> prod LOC, <testLoc> test, <generatedExcludedLoc> generated excluded[; promoted: <reason>]) → Reviewers: <m1>, <m2>[, <m3>] | Falsifier: <c>. Proceed?`) and **wait** for confirmation or overrides before spawning any reviewer or Falsifier subagent. If the user declines or aborts here (or on any error), run Step 6.1 worktree cleanup immediately so `$WORK` is never orphaned.
 
 ### Step 2b — Select rule packs
@@ -133,7 +133,7 @@ Each file in `references/rule-packs/` opens with a `Trigger:` line describing wh
 
 ### Step 3 — Spawn parallel read-only reviewers
 
-Read `references/reviewer.md` and dispatch all 2 (`Light`/`Standard`) or 3 (`Deep`) reviewers, or every reviewer named in `models=<list>`, **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
+Read `references/reviewer.md` and dispatch all 2 (`Light`/`Standard`) or 3 (`Deep`) reviewers, or every reviewer the user named (Step 2.5), **in parallel in a single turn** (`subagent` with `agent: "general"` in OpenCode; `Agent` with `subagent_type: "general-purpose"` in Claude Code). Pass each reviewer's resolved model explicitly (`model: "<provider>/<model>[#variant]"` in OpenCode, the alias in Claude Code); without it the subagent inherits the session model and every reviewer runs on the same one.
 
 Each reviewer prompt must contain:
 
@@ -155,9 +155,9 @@ When all reviewers finish, normalize their candidate items **before** launching 
    ```text
    [#C1] path/to/file.ts:L12-L18 | Claim: ... | Remedy: ... [| Overlaps: #C4]
    ```
-   Keep every follow-on edit each remedy names. When two remaining entries' remedies touch the same lines, or lines at most one unchanged line apart in the same file, add `Overlaps:` to both entries, so the Falsifier checks that their fixes apply together.
+   Keep every follow-on edit and every rule-pack citation each remedy carries. When two remaining entries' remedies touch the same lines, or lines at most one unchanged line apart in the same file, add `Overlaps:` to both entries, so the Falsifier checks that their fixes apply together.
 3. Collect any `PR-Level Notes` into a short neutral list.
-4. Keep the largest `Omitted: <N>` any reviewer reported as a lower bound on the left-out count for Step 6 (reviewers may leave out the same items, so adding them up can overstate it, and different items, so the largest can understate it; zero when none reported).
+4. Keep the largest `Omitted: <N>` any reviewer reported for Step 6 (zero when none reported). It is only the largest single reviewer's cap: another reviewer may have reported some of those items, and reviewers may have left out different ones, so the number of candidates missing from the report is unknown.
 
 ### Step 5 — Spawn the Cold-Start Falsifier
 
@@ -181,7 +181,7 @@ Wait for the Falsifier to return Part A (the verified `Critical` / `Nit` / `FYI`
    fi
    ```
    Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: at least <N> lower-leverage reviewer candidates; another run may raise them.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+2. **Present the review in chat:** render the Falsifier's verified report (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: reviewers capped their lists (largest cap: <N> candidates); another run may raise more.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
 3. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 4. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
 
