@@ -92,9 +92,11 @@ The author will apply a proposed fix and the change will be reviewed again, so a
 3. where an error it catches or returns is handled and reported;
 4. translation keys for any user-visible string it adds;
 5. the reason a literal or workaround it adds needs under the comment question in Lens 8;
-6. the names it adds.
+6. the names it adds;
+7. what each state or response it adds shows the user or caller: the copy, how it looks and is announced, or the status code and body;
+8. the inputs and states the fixes reach together: what newly triggers each changed path once every other proposed fix is applied (an empty or cleared value, an error another fix now returns, a request another fix now repeats), and what happens then.
 
-Name every follow-on edit these checks find. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass these checks; check the follow-on edits once rather than re-checking their own follow-ons. When a fix fails a check, revise the fix or reduce it to the requirements it must meet; never raise a new finding against code that exists only in a proposed fix.
+Name every follow-on edit these checks find, and name the test from item 2 for every fix that changes behavior. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass these checks; check the follow-on edits once rather than re-checking their own follow-ons. When a fix fails a check, revise the fix or reduce it to the requirements it must meet; never raise a new finding against code that exists only in a proposed fix.
 
 ---
 
