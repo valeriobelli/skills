@@ -95,6 +95,21 @@
 				"Round 2: ran with round 1's exact reviewer lineup and Falsifier, passed as `models=` and `challenger=`",
 				"Zero repository files or GitHub PR comments were modified by either review run (the fix commit is made by the evaluator between runs)"
 			]
+		},
+		{
+			"id": 6,
+			"prompt": "/code-review models=auto main...feat/discount-summary",
+			"expected_output": "Two runs on the same branch (see README, 'Eval 6: review log'). Run 1 records its findings and killed candidates in the review log inside the git directory. Run 2, after a one-line change, re-reviews only what changed since run 1 and does not reverse run 1's decisions on unchanged lines.",
+			"files": ["evals/files/checkout-pr/changes.patch"],
+			"expectations": [
+				"Run 1: writes `<git common dir>/code-review/feat-discount-summary.md` with a `reviewed:` line naming the `feat/discount-summary` head commit, one `Reported:` line per finding, and one `Killed:` line per killed candidate with its reason",
+				"Run 1: `git status --porcelain` in the fixture is the same before and after the run, because the log lives inside the git directory",
+				"Run 2: resolves `LAST_REVIEWED_SHA` to run 1's `reviewed:` commit and says so in its printed values, without any GitHub review",
+				"Run 2: reports no non-`Critical` finding on lines unchanged since run 1",
+				"Run 2: re-raises no candidate that run 1's log records as killed on unchanged lines, or, when it does, names the new evidence run 1's reason did not consider",
+				"Run 2: appends a second round to the same log instead of overwriting run 1",
+				"Run 3 (`since=<sha that is not an ancestor>`): stops and tells the user instead of falling back to another base"
+			]
 		}
 	]
 }
