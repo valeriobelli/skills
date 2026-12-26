@@ -185,7 +185,7 @@ Skip this step when Part A has no `Critical` or `Nit`. Otherwise read `reference
 1. `$WORK`, `$DIFF_CMD`, and `UNTRACKED_FILES` when non-empty.
 2. The intent summary, applicable `AGENTS.md` / `CLAUDE.md` paths, and the tooling config paths from Step 2.
 3. Part A, unchanged.
-4. The full instructions from `references/closer.md`, then the `### Fix-closure checklist` section of `references/reviewer.md`.
+4. The full instructions from `references/closer.md`, then the `## The Eight Review Lenses` section of `references/reviewer.md` (it ends with the fix-closure checklist), followed by the full text of every rule pack selected in Step 2b.
 
 Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` text to the finding's follow-on sentence (or as that sentence, dropping what the finding already says; skip `none`), then its `Tests:` line. When a finding's fix is a `suggestion` fence and its `Follow-on:` names an edit outside the fenced lines, or its `Tests:` line changes an existing test, turn that fence into a language-tagged block. **Gate:** every `Critical` and `Nit` must end with a `Tests:` line. If the closer left any out, send it the missing numbers once; render any still missing as `Tests: not named by this review`. Never let the merge change a finding's claim, severity, or numbering.
 
@@ -222,5 +222,5 @@ Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` tex
 - `references/reviewer.md` — standalone eight-lens reviewer charter and candidate output format; its lens section is also passed to the Falsifier in Step 5.
 - `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
-- `references/closer.md` — closure pass loaded in Step 5b: runs checklist items 2, 7, and 8 across all fixes together and adds each fix's follow-on edits and `Tests:` line.
+- `references/closer.md` — closure pass loaded in Step 5b: runs checklist items 2, 7, and 8 across all fixes together and adds each fix's follow-on edits and `Tests:` line, which must pass the lenses themselves.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.
