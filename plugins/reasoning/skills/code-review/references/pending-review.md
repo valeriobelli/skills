@@ -12,7 +12,7 @@ Substitute literal values for `<owner>`, `<repo>`, `<n>`, `<ORIG_DIR>`, `<BASE_S
 See [Oxide RFD 801](https://rfd.shared.oxide.computer/rfd/0801#_llm_authored_review_comments) on why disclosure does not replace verification. This workflow permits marked drafts rather than requiring human-written comments.
 
 - Drop the chat-only parts (the finding number and the `path:line` heading) and keep the severity label and prose.
-- Keep a `suggestion` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits elsewhere in the file; otherwise use a language-tagged block.
+- Keep a `suggestion` block only when the entire fix replaces a single contiguous range of ≤5 lines and leaves zero unused imports/variables or follow-up edits anywhere else (in the file, its callers, or its tests); otherwise use a language-tagged block.
 
 ## 2. Check the PR and anchor each finding
 

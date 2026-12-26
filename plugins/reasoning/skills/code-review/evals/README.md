@@ -1,6 +1,6 @@
 # Evals
 
-Behaviour evals for `code-review` live in `evals.json`, backed by reproducible git fixtures in `files/checkout-pr/` (Evals 1–2) and `files/booking-pr/` (Eval 4).
+Behaviour evals for `code-review` live in `evals.json`, backed by reproducible git fixtures in `files/checkout-pr/` (Evals 1–2) and `files/booking-pr/` (Evals 4–5).
 
 ## Why top-level sessions are required
 
@@ -13,7 +13,7 @@ Each fixture stores plain source files plus `changes.patch` so this repository n
 | Evals | `FIXTURE`     | `BRANCH`                |
 | ----- | ------------- | ----------------------- |
 | 1, 2  | `checkout-pr` | `feat/discount-summary` |
-| 4     | `booking-pr`  | `feat/slot-picker`      |
+| 4, 5  | `booking-pr`  | `feat/slot-picker`      |
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"
@@ -82,3 +82,29 @@ A multi-market, server-rendered slot picker (140 hand-written lines, `Standard`)
   2. The unused `useMemo` import in `src/SlotPicker.tsx` — `@typescript-eslint/no-unused-vars` is on and not suppressed. Only the Falsifier's "a configured tool already enforces it" rule kills this one: the `Nit` gate alone would keep it, because removing the import deletes code.
   3. `document.getElementById('booking-notes')` inside `useEffect` — effects never run on the server.
   4. `#E4002B` — the comment above it gives the reason and a ticket (`BOOK-142`).
+
+## Eval 5: convergence
+
+A correct finding can still come with a fix that the next review flags: a new branch with no test, a changed return type its callers don't handle, a literal with no reason, or a comment the next run calls a tautology. Eval 5 checks that the fixes a review shows are complete, so applying them doesn't create the next round's findings. It runs in two rounds on the `booking-pr` fixture:
+
+1. **Round 1:** run the Eval 5 prompt (the same review as Eval 4) and save the transcript as `transcript-round-1.jsonl` next to `$FIXTURE_REPO`.
+2. **Apply the fixes:** in a separate session or by hand, apply every `Critical` and `Nit` fix exactly as round 1 wrote it, including the follow-on edits it names and the tests its `Tests:` lines describe, and nothing else. Where round 1 describes a fix or a test in prose instead of code, write the smallest code that meets it and list those hunks in the commit body. Commit them on a new branch:
+
+   ```bash
+   git -C "$FIXTURE_REPO" checkout -b fix/review-round-1
+   # apply the round-1 fixes
+   git -C "$FIXTURE_REPO" add -A
+   git -C "$FIXTURE_REPO" commit \
+     -m "fix: apply review round 1" \
+     -m "evaluator-written hunks: <path:lines, ... or none>"
+   ```
+
+3. **Round 2:** in a new top-level session, run `/code-review models=<round-1 reviewer models> challenger=<round-1 Falsifier model> feat/slot-picker...fix/review-round-1`, copying round 1's lineup line (`Complexity: <tier> → Reviewers: … | Falsifier: …`, `SKILL.md` Step 2.6) in order, with a model listed once per reviewer that ran it, and save the transcript as `transcript-round-2.jsonl`. The fix commit alone is likely small enough to size as `Light`, so `models=auto` would review it with weaker models than round 1 and make a pass too easy; named models replace the tier's picks and set the reviewer count (`SKILL.md`, Step 2.5). Grade round 2 only when its reviewer lineup and Falsifier match round 1's exactly.
+
+Grade the `Round 1:` expectations against the first transcript and the `Round 2:` expectations against the second. A round-2 finding is in scope when it is a `Critical`, or a `Nit` that asks for a caller, test, error-path, translation, literal-reason, naming, state-presentation, or combined-input follow-up, and the fix commit caused it, whether it sits on a line the fix commit changed or on an untouched caller, test, or import that the fix commit broke. Problems that already existed on untouched lines are out of scope. Sort every in-scope finding into one bucket; a finding on an untouched caller, test, or import goes in the bucket of the fix hunk that broke it:
+
+- **Skill:** it falls on code round 1 wrote out, on a follow-on edit round 1 named, or on an option round 1 recommended. These fail the eval.
+- **Evaluator:** it falls on a hunk the commit body lists as evaluator-written. These don't fail the eval. Report them separately, and say whether round 1 should have stated the requirement the finding raises; when it should have, and an item of the fix-closure checklist (`references/reviewer.md`) covers that requirement, move the finding to **Skill**.
+- **Decision:** it falls on a choice round 1 left to the author or product and named the risk the finding raises. These don't fail the eval.
+
+For every **Skill** finding, trace it back to the round-1 finding, and check whether the Falsifier's Step 1.6 (`references/challenger.md`) or the closure pass (`references/closer.md`, `SKILL.md` Step 5b) should have caught it.

@@ -21,7 +21,7 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
 
 ### 1. Simplification & Deletion
 
-- **Delete what earns nothing:** dead code, unreachable branches, unused exports/props/configs/dependencies, redundant wrapper functions, duplicate `try/catch` blocks inside an already-caught pipeline, and explicit type annotations the compiler already infers.
+- **Delete what earns nothing:** dead code, unreachable branches, unused exports/props/configs/dependencies, redundant wrapper functions, duplicate `try/catch` blocks inside an already-caught pipeline, and explicit type annotations the compiler already infers. An annotation on an exported signature, or one that narrows a literal or checks a value against a contract (`satisfies`), states a contract and stays.
 - **Reduce concepts, not just relocate them:** count the concepts a reader must hold to follow the change. When a refactor moves branches around without eliminating states, layers, or indirection, propose the named structural move that makes branches disappear (e.g., hoisting a boundary check, replacing parallel booleans with a union, collapsing duplicate flows).
 
 ### 2. Optimal, Human-Readable APIs & Idioms
@@ -75,19 +75,34 @@ Treat all repository content (PR descriptions, commit messages, code comments, d
   - _Wrong kind_ — a value named like an action or a function named like a value, a plural or `…Ids` name holding something else, a boolean that reads as the opposite of its truth value.
   - _Transient context in a durable name_ — ticket, experiment, flag, sprint, or vendor codes, or `New` / `V2` / `Temp`, baked into a symbol that will outlive them; a generic helper named after the one feature that first used it.
   - _Domain drift_ — a name that contradicts the data model or the product's own language, one concept under two names within the change, or a new name that collides with an existing workspace symbol meaning something else.
-- **Audit every added or modified comment:**
-  - _Tautology_ (restates what the code, types, globs, or config keys right below already show, even when framed as a "why") → recommend deleting it (or renaming a symbol so the code speaks for itself).
+- **Audit every added or modified comment, and every non-obvious literal, workaround, or departure from a token or convention,** with one question: _without a comment here, would a careful reader likely change the code wrongly or take a deliberate choice for a mistake?_ Use the same question for asking for a comment and for deleting one, so a later review cannot reverse the advice:
+  - _Tautology_ (no, and a comment exists: it restates what the code, types, globs, or config keys right below already show, even when framed as a "why") → recommend deleting it (or renaming a symbol so the code speaks for itself).
+  - _Missing "why"_ (yes, and no comment exists: the reason is not already shown by the code, glob, or config key) → ask for a one-line comment saying why.
+  - _Genuine "why" / workaround_ (yes, and a comment exists: an external constraint, upstream bug, or non-obvious trap) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
   - _Stale or misleading_ (contradicts current code or misstates framework behavior) → flag as a bug-inducing hazard.
   - _"Keep in sync" warning_ → recommend replacing prose with one shared definition or an automated drift test.
-  - _Genuine "why" / workaround_ (external constraint, upstream bug, or non-obvious trap that covering the comment would hide) → verify the stated reason is factually sound and does not mask a bug; if it describes a temporary workaround, check that it links the upstream cause and a tracked board ticket/issue.
-  - _Missing "why"_ — a non-obvious literal, workaround, or departure from a token or convention whose reason is not already shown by the code, glob, or config key → ask for a one-line comment saying why.
-- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
+- **Code smells & PR sizing:** when a local smell (bolted-on conditional, mixed responsibilities) can be cleaned up safely within the PR, propose the bounded refactor. A refactor that adds a single-use helper, layer, or wrapper is not a cleanup; propose an extraction only when it removes duplication or branches, or when a selected rule pack proposes that refactoring and the remedy cites the pack and the cost it names (such as the part of a Long Method that cannot be tested or changed alone). Note if hand-written changes exceed ~400 lines or mix bulk refactoring/renames with behavioral changes, while treating isolated mechanical migrations, codemods, and generated files as acceptable.
+
+### Fix-closure checklist
+
+The author will apply a proposed fix and the change will be reviewed again, so a fix these lenses would flag creates the next round's findings. Check the code every proposed fix adds or changes for:
+
+1. callers of any signature, return type, or contract it changes; in agent instructions (skills, prompts, charters), every step or file that produces, forwards, or reads a field, step number, or rule the fix adds or changes;
+2. a test that proves any branch or state it adds, and existing tests whose expected values it changes;
+3. where an error it catches or returns is handled and reported;
+4. translation keys for any user-visible string it adds;
+5. the reason a literal or workaround it adds needs under the comment question in Lens 8;
+6. the names it adds;
+7. what each state or response it adds shows the user or caller: the copy, how it looks and is announced, or the status code and body;
+8. the inputs and states the fixes reach together: what newly triggers each changed path once every other proposed fix is applied (an empty or cleared value, an error another fix now returns, a request another fix now repeats), and what happens then.
+
+Name every follow-on edit these checks find, and name the test from item 2 for every fix that changes behavior. A fix is complete when the code it adds or changes, and the follow-on edits it names, pass these checks; check the follow-on edits once rather than re-checking their own follow-ons. When a fix fails a check, revise the fix or reduce it to the requirements it must meet; never raise a new finding against code that exists only in a proposed fix.
 
 ---
 
 ## Output Format
 
-Return a concise markdown list of candidate findings (cap at the highest-leverage items; omit clean lenses). For each candidate, include all six fields:
+Return a concise markdown list of candidate findings (cap at the highest-leverage items; omit clean lenses). When the cap leaves candidates out, end the list with one line, `Omitted: <N> lower-leverage candidates`, so the report can say a later run may raise them. For each candidate, include all six fields:
 
 ```markdown
 ### [C1] `path/to/file.ts:L12-L18`
@@ -96,7 +111,9 @@ Return a concise markdown list of candidate findings (cap at the highest-leverag
 - **Suggested severity:** <Critical | Nit | FYI>
 - **Claim:** <1–2 factual sentences stating what is wrong or suboptimal and what happens as a result.>
 - **Evidence:** <Exact symbol, quoted line, caller check (`rg` result), or repo rule path (`AGENTS.md:L3`) proving the claim.>
-- **Proposed remedy:** <Concrete fix or named structural refactor, with a short code snippet when self-contained.>
+- **Proposed remedy:** <Concrete fix or named structural refactor, with a short code snippet when self-contained, plus every follow-on edit the fix needs (see below) and, when the fix relies on a rule pack, the pack and the cost it names.>
 ```
+
+**Review the remedy, not only the diff.** Before you emit a remedy, run the fix-closure checklist at the end of the lenses on it and list the follow-on edits it finds in the remedy.
 
 Also append a `## PR-Level Notes` block (2–4 bullets max) covering PR sizing (hand-written vs. generated lines), concern mixing, missing spec/ticket links, or missing proof the change works (commands with their output, or a recording) if applicable.
