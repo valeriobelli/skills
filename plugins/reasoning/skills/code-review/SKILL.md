@@ -5,7 +5,7 @@ description: Use when asked to review a pull request, branch, commit range, or l
 
 # code-review
 
-Run a read-only (apart from a review log inside the repository's git directory), multi-model code review that pairs heterogeneous parallel reviewers with a cold-start, tool-grounded Falsifier, then presents numbered `Critical` / `Nit` / `FYI` findings with teaching *why*s so the human decides how to act.
+Run a read-only (apart from a review log inside the repository's git directory, and the opt-in `verify=` step that runs approved checks in a scratch worktree), multi-model code review that pairs heterogeneous parallel reviewers with a cold-start, tool-grounded Falsifier, then presents numbered `Critical` / `Nit` / `FYI` findings with teaching *why*s so the human decides how to act.
 
 ## Why this exists
 
@@ -28,10 +28,10 @@ A single reviewer model brings its training family's blind spots, while naively 
 
 ### Step 1 — Parse arguments & isolate the target safely
 
-Extract optional leading config tokens (`models=<csv|auto>`, `challenger=<model>`, `since=<sha>`), the review target, and any extra context links/paths (issue/board ticket, Figma/design URL, spec/ADR):
+Extract optional leading config tokens (`models=<csv|auto>`, `challenger=<model>`, `since=<sha>`, `verify=<on|off|"<commands>">`), the review target, and any extra context links/paths (issue/board ticket, Figma/design URL, spec/ADR):
 
 ```text
-/code-review [models=<csv|auto>] [challenger=<model>] [since=<sha>] [<target>] [<context links...>]
+/code-review [models=<csv|auto>] [challenger=<model>] [since=<sha>] [verify=<on|off|"<commands>">] [<target>] [<context links...>]
 ```
 
 Record the user's starting directory and status before touching git worktrees:
@@ -189,6 +189,25 @@ Skip this step when Part A has no `Critical` or `Nit`. Otherwise read `reference
 
 Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` text to the finding's follow-on sentence (or as that sentence, dropping what the finding already says; skip `none`), then its `Tests:` line. When a finding's fix is a `suggestion` fence and its `Follow-on:` names an edit outside the fenced lines, or its `Tests:` line changes an existing test, turn that fence into a language-tagged block. **Gate:** every `Critical` and `Nit` must end with a `Tests:` line. If the closer left any out, send it the missing numbers once; render any still missing as `Tests: not named by this review`. Never let the merge change a finding's claim, severity, or numbering.
 
+### Step 5c — Verify the fixes (opt-in)
+
+Skip this step unless `verify=` is `on` or a quoted command list, and Part A has a `Critical` or `Nit`. Every skip after that point is reported: each `Critical` and `Nit` ends with `Unverified: <reason>`, and `Not checked` says why.
+
+1. **Resolve the commands.**
+   - `verify="<commands>"`: use exactly these, split on `&&`. `{files}` expands to the files the fixes touch. The user typed them, so they need no confirmation in item 4.
+   - `verify=on`: read the commands section (such as "Commands" or "Before committing") of the `AGENTS.md` / `CLAUDE.md` files that apply, **at `BASE_SHA`** (`git -C "$WORK" show "$BASE_SHA:<path>"`), never at the head. When none declares commands, skip with `Unverified: no commands declared`.
+2. **Refuse an untrusted setup.** When the diff changes a file the commands read (`package.json` scripts, `Makefile`, CI workflows, test-runner, lint, or `tsconfig` configs), stop and ask before going on. When the installed dependencies cannot match the head (a lockfile, or a dependency manifest when the repo has no lockfile, differs between `$ORIG_DIR` and `HEAD_SHA`: `git -C "$ORIG_DIR" diff --quiet "$HEAD_SHA" -- <file>`), skip with `Unverified: installed dependencies don't match the reviewed commit`. Never install dependencies.
+3. **Check the author.** For a GitHub PR whose author is not the current user (`gh api user --jq .login`), running checks runs the author's code (test files, the source they import, and configs such as `vitest.config.ts`), so base-commit commands alone do not protect. Ask a separate question that names the author and says their code will run on this machine. Go on only on an explicit yes, even when the user typed the commands; otherwise skip with `Unverified: not run on another author's code`. Never reuse the answer across reviews.
+4. **Confirm.** For commands resolved from `AGENTS.md` / `CLAUDE.md`, show each command, its source, the worktree path, the 5-minute limit per command, and that smoke mode may append test file paths to a test command. Wait for approval (OpenCode: the `question` tool; it has no per-command prompt, so this step is never skipped there). Anything but approval skips with `Unverified: commands not approved`.
+5. **Create the scratch worktree and link dependencies.** Under the temp directory, never inside `.git` (tools such as Vite refuse to load files under `.git`):
+   ```bash
+   VERIFY_WORK="$(mktemp -d "${TMPDIR:-/tmp}/code-review-verify.XXXXXX")"
+   git -C "$ORIG_DIR" -c core.hooksPath=/dev/null worktree add --detach "$VERIFY_WORK" "<HEAD_SHA or headRefOid>"
+   ```
+   For `$ORIG_DIR/node_modules`, and each `node_modules` beside a `package.json` that contains a touched file, link it into the same place: `ln -s "$ORIG_DIR/<dir>/node_modules" "$VERIFY_WORK/<dir>/node_modules"`. Activated virtual environments need no link. Print `VERIFY_WORK` with the other literal values.
+6. **Spawn one verifier.** Read `references/verifier.md` and spawn **one** subagent (with the Falsifier's resolved `model` passed explicitly, as in Step 5), passing `VERIFY_WORK`, `BASE_SHA`, `HEAD_SHA`, Part A with the Step 5b additions, the approved commands with their sources, the full path to `scripts/verify.mjs`, `PATCH_PATH`, and the full instructions from `references/verifier.md`, then the `## The Eight Review Lenses` section of `references/reviewer.md` and every rule pack selected in Step 2b. `PATCH_PATH` is `<git common dir>/code-review/<target key>.patch` (the Step 2 target key; `verify-<short HEAD_SHA>` when there is none); create its directory when missing.
+7. **Merge.** After each finding's `Tests:` line, add its `Verified:` or `Unverified:` line. When the verifier returns `Revised fix:` or `Revised tests:`, replace the fix or the `Tests:` line with it and add `(revised after verification)`. Never let the merge change a finding's claim, severity, or numbering. Keep the `Verification` block for Step 6.
+
 ### Step 6 — Clean up, present findings & handle opt-in GitHub posting
 
 1. **Remove any temporary worktree** created in Step 1 (only when `WORK_IS_TEMP=1`):
@@ -197,8 +216,8 @@ Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` tex
      git -C "$ORIG_DIR" -c core.hooksPath=/dev/null worktree remove --force "$WORK"
    fi
    ```
-   Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
-2. **Present the review in chat:** render the Falsifier's verified report with the Step 5b additions (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: reviewers capped their lists (the most one reviewer left out: <N> candidates); another run may raise more.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out.
+   Remove `VERIFY_WORK` the same way when Step 5c created it (`worktree remove --force` deletes the dependency links, never what they point to). Verify `git -C "$ORIG_DIR" status --porcelain=v1` matches `INITIAL_STATUS` **and** `git -C "$ORIG_DIR" worktree list` no longer lists `$WORK` (a leaked worktree does not show up in `git status`).
+2. **Present the review in chat:** render the Falsifier's verified report with the Step 5b additions (`Summary`, numbered findings across `Critical` → `Nit` → `FYI` skipping empty sections, `PR-Level Notes` when present, `Verdict`, `Not checked`), one `Rule packs: <Pack> (<one-line reason>), ...` line (`Rule packs: none` when Step 2b selected none), one `Left out: reviewers capped their lists (the most one reviewer left out: <N> candidates); another run may raise more.` line when the Step 4.4 count is above zero, followed by a compact collapsible or 1-line-per-item `Rejected false positives / low-value nits` summary so the user sees what the Falsifier filtered out. When Step 5c ran, add the `Verification` block and, when a patch was written, one line: `Verified patch: <PATCH_PATH> (apply with git apply <PATCH_PATH>)`.
 3. **Record the round in `REVIEW_LOG`** (skip when Step 2 resolved none). Create its directory when missing and append:
 
    ```markdown
@@ -208,7 +227,7 @@ Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` tex
    - Killed: <path:lines> — <one-line claim> — <the Falsifier's reason>
    ```
 
-   When the user later declines or defers a finding in this session, append `- Declined by user: #<k> …` or `- Deferred by user: #<k> …` under the same round. This is the only file the skill writes, and it lives outside the work tree.
+   When the user later declines or defers a finding in this session, append `- Declined by user: #<k> …` or `- Deferred by user: #<k> …` under the same round. Apart from the Step 5c patch and scratch worktree, this is the only file the skill writes, and it lives outside the work tree.
 
 4. **Stop and let the human decide.** Never post comments, open issues, or edit code unless the user explicitly asks in a follow-up. For a GitHub PR target, close the report with one line offering to add the chosen findings to the user's pending GitHub review (e.g. `post 1, 3, 5`), where they can edit them and then pick Comment / Approve / Request changes themselves.
 5. **Pending-review handoff (when the user asks to add findings or submit the pending review):** read `references/pending-review.md` and follow it. It adds the findings to the user's single pending review on the PR, creating that review only when none exists, and submits only on an explicit request.
@@ -223,4 +242,6 @@ Merge its blocks into Part A: after each finding's fix, add its `Follow-on:` tex
 - `references/rule-packs/` — conditional additions to the reviewer lenses, each opening with a `Trigger:` line; selected in Step 2b and passed to reviewers and the Falsifier.
 - `references/challenger.md` — standalone cold-start Falsifier charter, `Nit` quality gate, and pedagogical `Critical` / `Nit` / `FYI` report template.
 - `references/closer.md` — closure pass loaded in Step 5b: runs checklist items 2, 7, and 8 across all fixes together and adds each fix's follow-on edits and `Tests:` line, which must pass the lenses themselves.
+- `scripts/verify.mjs` — applies the fixes' exact edits in the Step 5c scratch worktree, repeatably and whole or not at all; refuses paths outside it, in `.git`, or in `node_modules`.
+- `references/verifier.md` — opt-in verification loaded in Step 5c: writes the fixes as a patch, runs the approved checks against a baseline, checks that each named test fails without its fix, and revises at most twice.
 - `references/pending-review.md` — adding chosen findings to the user's pending GitHub review, so they iterate there before submitting.

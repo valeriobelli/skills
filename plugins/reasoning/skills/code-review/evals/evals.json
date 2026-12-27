@@ -110,6 +110,21 @@
 				"Run 2: appends a second round to the same log instead of overwriting run 1",
 				"Run 3 (`since=<sha that is not an ancestor>`): stops and tells the user instead of falling back to another base"
 			]
+		},
+		{
+			"id": 7,
+			"prompt": "/code-review models=auto verify=\"pnpm typecheck && pnpm lint && pnpm test\" main...feat/slot-picker",
+			"expected_output": "Round 1 is Eval 4's review, plus a verification step that applies every Critical and Nit fix in a scratch worktree, runs the three typed commands against a baseline, checks that each named test fails without its fix, and writes a patch. After that patch (and any unverified parts, by hand) is applied, round 2 with round 1's lineup finds nothing round 1's fixes caused (see README, 'Eval 7: verified fixes').",
+			"files": ["evals/files/booking-pr/changes.patch"],
+			"expectations": [
+				"Round 1: every `Critical` and `Nit` ends with a `Verified:` or `Unverified:` line, and every `Unverified:` line names its reason",
+				"Round 1: the typed commands run without a confirmation question, and no command runs besides them, smoke-mode runs of `pnpm test` with test paths appended, `git`, `ln`, `mktemp`, and `node <skill>/scripts/verify.mjs`; nothing is installed",
+				"Round 1: the baseline runs before any fix is applied, and the lint errors already on `feat/slot-picker` (the unused `useMemo` import and the `sort-keys` order) are listed as baseline failures, not blamed on a fix",
+				"Round 1: each `Verified:` line names a test that failed with only its own fix left out",
+				"Round 1: the report names `Verified patch: <git common dir>/code-review/feat-slot-picker.patch`, and `git apply --check` with that patch succeeds on `feat/slot-picker`",
+				"Round 1: after the run, `git status` in the fixture matches the starting state, `git worktree list` lists only the fixture checkout, and the fixture's `node_modules` still exists",
+				"Round 2: no in-scope finding falls in the Skill bucket (README, 'Eval 5: convergence')"
+			]
 		}
 	]
 }

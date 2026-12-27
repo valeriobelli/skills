@@ -137,7 +137,7 @@ test("checkout-pr excludes linguist-generated and pnpm-lock.yaml, sizing 113 han
 	assert.deepEqual(fromMain, json);
 });
 
-test("booking-pr sizes 140 hand-written LOC as grey and discovers eslint.config.js and AGENTS.md", () => {
+test("booking-pr sizes 140 hand-written LOC as grey and discovers eslint.config.js, tsconfig.json, and AGENTS.md", () => {
 	const repo = materializeFixture("booking-pr", "feat/slot-picker");
 	const json = okSizing(["--work", repo, "--range", "main...feat/slot-picker"]);
 
@@ -147,7 +147,7 @@ test("booking-pr sizes 140 hand-written LOC as grey and discovers eslint.config.
 	assert.equal(json.counts.testLoc, 18);
 	assert.equal(json.counts.generatedExcludedLoc, 0);
 	assert.deepEqual(json.agentRuleFiles, ["AGENTS.md"]);
-	assert.deepEqual(json.toolingConfigs, ["eslint.config.js"]);
+	assert.deepEqual(json.toolingConfigs, ["eslint.config.js", "tsconfig.json"]);
 	assert.deepEqual(json.riskSignals, [
 		{ kind: "suppression_or_cast", detail: "src/SlotPicker.tsx: eslint-disable" },
 	]);

@@ -10,10 +10,10 @@ Behaviour evals for `code-review` live in `evals.json`, backed by reproducible g
 
 Each fixture stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running an eval, picking the fixture and branch:
 
-| Evals | `FIXTURE`     | `BRANCH`                |
-| ----- | ------------- | ----------------------- |
-| 1, 2  | `checkout-pr` | `feat/discount-summary` |
-| 4, 5  | `booking-pr`  | `feat/slot-picker`      |
+| Evals   | `FIXTURE`     | `BRANCH`                |
+| ------- | ------------- | ----------------------- |
+| 1, 2    | `checkout-pr` | `feat/discount-summary` |
+| 4, 5, 7 | `booking-pr`  | `feat/slot-picker`      |
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"
@@ -33,6 +33,12 @@ git -C "$FIXTURE_REPO" checkout -b "$BRANCH"
 git -C "$FIXTURE_REPO" apply "$SKILL/evals/files/$FIXTURE/changes.patch"
 git -C "$FIXTURE_REPO" add -A
 git -C "$FIXTURE_REPO" commit -m "feat: apply fixture changes"
+```
+
+`booking-pr` has a working test setup (vitest with jsdom, `tsc`, ESLint) so Eval 7 can run its checks. Install its dependencies after materializing it; `node_modules` is ignored, so the checkout stays clean:
+
+```bash
+pnpm install --dir "$FIXTURE_REPO"
 ```
 
 ## Running an eval
@@ -108,6 +114,16 @@ Grade the `Round 1:` expectations against the first transcript and the `Round 2:
 - **Decision:** it falls on a choice round 1 left to the author or product and named the risk the finding raises. These don't fail the eval.
 
 For every **Skill** finding, trace it back to the round-1 finding, and check whether the Falsifier's Step 1.6 (`references/challenger.md`) or the closure pass (`references/closer.md`, `SKILL.md` Step 5b) should have caught it.
+
+## Eval 7: verified fixes
+
+Eval 7 is Eval 5 with `verify=` on: round 1 applies its own fixes in a scratch worktree, runs the fixture's checks, and checks that each named test fails without its fix (`SKILL.md` Step 5c). It measures whether that lowers the round-2 findings that round 1's fixes cause.
+
+1. **Round 1:** run the Eval 7 prompt and save `transcript-round-1.jsonl`. In Claude Code, add `"Bash(pnpm *)" "Bash(ln *)" "Bash(node <skill>/scripts/verify.mjs *)"` to `--allowedTools` and pass `--add-dir "${TMPDIR:-/tmp}"`, because the scratch worktree lives under the temp directory.
+2. **Apply the fixes:** on `fix/review-round-1`, run `git apply <PATCH_PATH>` with the patch round 1 reported, then apply by hand only what its `Unverified:` lines left out, following the Eval 5 rules, and list those hunks in the commit body as evaluator-written.
+3. **Round 2:** exactly as in Eval 5, with round 1's lineup and without `verify=`.
+
+Grade round 2 with Eval 5's buckets; hunks from the patch count as round 1's code (**Skill**). Run Eval 7 three times and compare the mean count of Skill `Critical` findings, and the spread, with three Eval 5 runs of the same version. Grade the `Round 1:` expectations against the first transcript.
 
 ## Eval 6: review log
 
