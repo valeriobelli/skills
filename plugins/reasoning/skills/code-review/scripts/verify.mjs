@@ -1,14 +1,14 @@
 // Applies a review's proposed fixes inside a scratch worktree, for the code-review skill's verify step.
-// Usage: node verify.mjs apply --work <dir> --fixes <file> [--except <fix id>]
-//        node verify.mjs reset --work <dir> --fixes <file>
+// Usage: node verify.mjs apply --work <dir> [--fixes <file>]
 //        node verify.mjs patch --work <dir> --out <git common dir>/code-review/<name>.patch
 // --fixes defaults to <dir>/.code-review-fixes.json; the file sits inside the scratch worktree so removing
 // the worktree removes it, and no fix may edit it.
 // Input: {"fixes":[{"id":"1","edits":[{"file":"src/a.ts","before":"old text","after":"new text"}]}]}
 //   An edit replaces the one occurrence of `before` with `after`. `before: ""` creates the file.
-// Every run first restores each file any fix touches to its HEAD content (or removes it when HEAD lacks it),
-// then applies the fixes in order, so runs are repeatable. A fix applies whole or not at all.
-// Output: JSON {"applied":[ids],"skipped":[ids],"failed":[{"id","file","reason"}]} on stdout.
+// Every run first resets the scratch worktree to HEAD (tracked files restored, untracked files removed except
+// node_modules and the fixes file), then applies the fixes in order, so a revised fixes file starts clean.
+// A fix applies whole or not at all. Never point --work at a checkout with work to keep.
+// Output: JSON {"applied":[ids],"failed":[{"id","file","reason"}]} on stdout.
 // `patch` stages every change except node_modules and the fixes file in the scratch worktree's own index and
 // writes `git diff --cached --binary` to --out, which must sit in the code-review directory of the git common dir.
 // Exit codes: 0 ok (check "failed"), 2 invalid arguments, input, or git failure. No dependencies.
@@ -124,17 +124,14 @@ const main = () => {
 	const { positionals, values } = parseArgs({
 		allowPositionals: true,
 		options: {
-			except: { type: "string" },
 			fixes: { type: "string" },
 			out: { type: "string" },
 			work: { type: "string" },
 		},
 	});
 	const [command] = positionals;
-	if (!["apply", "patch", "reset"].includes(command))
-		fail(
-			"usage: verify.mjs apply|reset|patch --work <dir> [--fixes <file>] [--except <id>] [--out <file>]",
-		);
+	if (command !== "apply" && command !== "patch")
+		fail("usage: verify.mjs apply|patch --work <dir> [--fixes <file>] [--out <file>]");
 	if (!values.work || !existsSync(values.work)) fail("--work must be an existing directory");
 	const work = realpathSync(values.work);
 	try {
@@ -149,7 +146,7 @@ const main = () => {
 	}
 
 	const fixes = readInput(values.fixes ?? resolve(work, FIXES_FILE));
-	const result = { applied: [], failed: [], skipped: [] };
+	const result = { applied: [], failed: [] };
 	const touched = new Set();
 	const rejected = new Map();
 	for (const fix of fixes) {
@@ -161,30 +158,26 @@ const main = () => {
 		}
 	}
 
+	git(work, ["reset", "-q", "--hard", "HEAD"]);
+	git(work, ["clean", "-fdq", "-e", "node_modules", "-e", FIXES_FILE]);
 	const contents = new Map();
 	for (const file of touched) contents.set(file, headContent(work, file));
 
-	if (command === "apply") {
-		for (const fix of fixes) {
-			if (fix.id === values.except) {
-				result.skipped.push(fix.id);
-				continue;
-			}
-			if (rejected.has(fix.id)) {
-				result.failed.push({ id: fix.id, ...rejected.get(fix.id) });
-				continue;
-			}
-			const draft = new Map(contents);
-			const problem = fix.edits
-				.map((edit) => ({ edit, reason: applyEdit(draft, edit) }))
-				.find((step) => step.reason);
-			if (problem) {
-				result.failed.push({ file: problem.edit.file, id: fix.id, reason: problem.reason });
-				continue;
-			}
-			for (const [file, content] of draft) contents.set(file, content);
-			result.applied.push(fix.id);
+	for (const fix of fixes) {
+		if (rejected.has(fix.id)) {
+			result.failed.push({ id: fix.id, ...rejected.get(fix.id) });
+			continue;
 		}
+		const draft = new Map(contents);
+		const problem = fix.edits
+			.map((edit) => ({ edit, reason: applyEdit(draft, edit) }))
+			.find((step) => step.reason);
+		if (problem) {
+			result.failed.push({ file: problem.edit.file, id: fix.id, reason: problem.reason });
+			continue;
+		}
+		for (const [file, content] of draft) contents.set(file, content);
+		result.applied.push(fix.id);
 	}
 
 	for (const [file, content] of contents) {

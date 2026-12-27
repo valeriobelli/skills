@@ -73,7 +73,7 @@ test("applies every fix in order and reports them", () => {
 	]);
 
 	assert.equal(code, 0);
-	assert.deepEqual(json, { applied: ["1", "2"], failed: [], skipped: [] });
+	assert.deepEqual(json, { applied: ["1", "2"], failed: [] });
 	assert.equal(read(work, "src/a.ts"), "const a = 10\nconst b = 20\n");
 });
 
@@ -88,36 +88,6 @@ test("restores HEAD content before applying, so a second run gives the same resu
 
 	assert.deepEqual(json.applied, ["1"]);
 	assert.equal(read(work, "src/a.ts"), "const a = 10\n");
-});
-
-test("leaves out the excepted fix and restores its file to HEAD", () => {
-	const work = makeRepo({ "src/a.ts": "const a = 1\n", "src/b.ts": "const b = 2\n" });
-	const fixes = [
-		{ edits: [{ after: "const a = 10", before: "const a = 1", file: "src/a.ts" }], id: "1" },
-		{ edits: [{ after: "const b = 20", before: "const b = 2", file: "src/b.ts" }], id: "2" },
-	];
-	run(work, "apply", fixes);
-
-	const { json } = run(work, "apply", fixes, ["--except", "1"]);
-
-	assert.deepEqual(json, { applied: ["2"], failed: [], skipped: ["1"] });
-	assert.equal(read(work, "src/a.ts"), "const a = 1\n");
-	assert.equal(read(work, "src/b.ts"), "const b = 20\n");
-});
-
-test("creates a new file and removes it again on reset", () => {
-	const work = makeRepo({ "src/a.ts": "const a = 1\n" });
-	const fixes = [
-		{ edits: [{ after: "test('a', () => {})\n", before: "", file: "src/a.test.ts" }], id: "1" },
-	];
-
-	const applied = run(work, "apply", fixes);
-	assert.deepEqual(applied.json.applied, ["1"]);
-	assert.equal(read(work, "src/a.test.ts"), "test('a', () => {})\n");
-
-	const reset = run(work, "reset", fixes);
-	assert.deepEqual(reset.json, { applied: [], failed: [], skipped: [] });
-	assert.equal(existsSync(join(work, "src/a.test.ts")), false);
 });
 
 test("fails a fix whole when one of its edits does not match", () => {
@@ -135,7 +105,6 @@ test("fails a fix whole when one of its edits does not match", () => {
 	assert.deepEqual(json, {
 		applied: [],
 		failed: [{ file: "src/b.ts", id: "1", reason: "before text not found" }],
-		skipped: [],
 	});
 	assert.equal(read(work, "src/a.ts"), "const a = 1\n");
 });
@@ -265,4 +234,21 @@ test("refuses a patch path outside the code-review directory", () => {
 		});
 		assert.equal(result.status, 2, out);
 	}
+});
+
+test("removes a file an earlier run created when the revised fixes file drops that fix", () => {
+	const work = makeRepo({ "src/a.ts": "const a = 1\n" });
+	const created = run(work, "apply", [
+		{ edits: [{ after: "test('a', () => {})\n", before: "", file: "src/a.test.ts" }], id: "1" },
+	]);
+	assert.deepEqual(created.json.applied, ["1"]);
+	assert.equal(read(work, "src/a.test.ts"), "test('a', () => {})\n");
+
+	const { json } = run(work, "apply", [
+		{ edits: [{ after: "const a = 10", before: "const a = 1", file: "src/a.ts" }], id: "2" },
+	]);
+
+	assert.deepEqual(json, { applied: ["2"], failed: [] });
+	assert.equal(existsSync(join(work, "src/a.test.ts")), false);
+	assert.equal(existsSync(join(work, ".code-review-fixes.json")), true);
 });

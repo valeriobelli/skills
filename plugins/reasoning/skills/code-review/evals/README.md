@@ -115,15 +115,15 @@ Grade the `Round 1:` expectations against the first transcript and the `Round 2:
 
 For every **Skill** finding, trace it back to the round-1 finding, and check whether the Falsifier's Step 1.6 (`references/challenger.md`) or the closure pass (`references/closer.md`, `SKILL.md` Step 5b) should have caught it.
 
-## Eval 7: verified fixes
+## Eval 7: checked fixes
 
-Eval 7 is Eval 5 with `verify=` on: round 1 applies its own fixes in a scratch worktree, runs the fixture's checks, and checks that each named test fails without its fix (`SKILL.md` Step 5c). It measures whether that lowers the round-2 findings that round 1's fixes cause.
+Eval 7 is Eval 5 with `verify=` on: round 1 writes its fixes as a patch in a scratch worktree and runs the fixture's checks on it (`SKILL.md` Step 5c). It checks the mechanics (the commands that ran, the baseline, the patch, and cleanup), not that round 2 finds nothing: a first run with test-revert checks still left 4 round-2 `Critical` findings on the patch, all about what its tests assert or what no test covers.
 
 1. **Round 1:** run the Eval 7 prompt and save `transcript-round-1.jsonl`. In Claude Code, add `"Write" "Bash(pnpm *)" "Bash(ln *)" "Bash(node <skill>/scripts/verify.mjs *)"` to `--allowedTools` and pass `--add-dir "${TMPDIR:-/tmp}"`, because the scratch worktree lives under the temp directory.
-2. **Apply the fixes:** on `fix/review-round-1`, run `git apply <PATCH_PATH>` with the patch round 1 reported, then apply by hand only what its `Unverified:` lines left out, following the Eval 5 rules, and list those hunks in the commit body as evaluator-written.
+2. **Apply the fixes:** on `fix/review-round-1`, run `git apply <PATCH_PATH>` with the patch round 1 reported, then apply by hand only what its `Checks: not run` lines left out, following the Eval 5 rules, and list those hunks in the commit body as evaluator-written.
 3. **Round 2:** exactly as in Eval 5, with round 1's lineup and without `verify=`.
 
-Grade round 2 with Eval 5's buckets; hunks from the patch count as round 1's code (**Skill**). Run Eval 7 three times and compare the mean count of Skill `Critical` findings, and the spread, with three Eval 5 runs of the same version. Grade the `Round 1:` expectations against the first transcript.
+Grade the `Round 1:` expectations against the first transcript. Round 2 is optional: when run, sort its findings with Eval 5's buckets (hunks from the patch count as **Skill**) and record the counts, which track trends rather than pass or fail. Expect a round-2 finding on every run, since passing checks cannot show a test asserts the right thing.
 
 ## Eval 6: review log
 
