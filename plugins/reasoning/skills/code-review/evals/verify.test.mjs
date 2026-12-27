@@ -233,6 +233,24 @@ test("writes a patch with new files to the code-review directory, leaving out th
 	assert.doesNotMatch(patch, /code-review-fixes|node_modules/);
 });
 
+test("writes the patch when the repository ignores node_modules", () => {
+	const work = makeRepo({ ".gitignore": "node_modules\n", "src/a.ts": "const a = 1\n" });
+	symlinkSync(tmpdir(), join(work, "node_modules"));
+	run(work, "apply", [
+		{ edits: [{ after: "const a = 10", before: "const a = 1", file: "src/a.ts" }], id: "1" },
+	]);
+	const out = join(work, ".git", "code-review", "feat-x.patch");
+
+	const result = spawnSync("node", [script, "patch", "--work", work, "--out", out], {
+		encoding: "utf8",
+		env: cleanGitEnv,
+	});
+
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(readFileSync(out, "utf8"), /\+const a = 10/);
+	assert.doesNotMatch(readFileSync(out, "utf8"), /code-review-fixes|node_modules/);
+});
+
 test("refuses a patch path outside the code-review directory", () => {
 	const work = makeRepo({ "src/a.ts": "const a = 1\n" });
 

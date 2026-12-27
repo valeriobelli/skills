@@ -111,7 +111,9 @@ const writePatch = (work, out) => {
 	if (!inCodeReviewDir || !target.endsWith(".patch")) {
 		fail(`--out must be a .patch file directly inside ${resolve(commonDir, "code-review")}`);
 	}
-	git(work, ["add", "-A", "--", ".", ":!node_modules", `:!${FIXES_FILE}`]);
+	// Naming an ignored path in a pathspec makes `git add` fail, so stage everything, then unstage these two.
+	git(work, ["add", "-A"]);
+	git(work, ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", "node_modules", FIXES_FILE]);
 	const patch = git(work, ["diff", "--cached", "--binary"]);
 	mkdirSync(dirname(target), { recursive: true });
 	writeFileSync(target, patch);
