@@ -46,10 +46,13 @@ function makeRepo(files) {
 }
 
 function run(work, command, fixes, extra = []) {
+	writeFileSync(
+		join(work, ".code-review-fixes.json"),
+		typeof fixes === "string" ? fixes : JSON.stringify({ fixes }),
+	);
 	const result = spawnSync("node", [script, command, "--work", work, ...extra], {
 		encoding: "utf8",
 		env: cleanGitEnv,
-		input: typeof fixes === "string" ? fixes : JSON.stringify({ fixes }),
 	});
 	return {
 		code: result.status,
@@ -196,4 +199,52 @@ test("exits 2 on invalid input", () => {
 		2,
 	);
 	assert.equal(run(work, "remove", []).code, 2);
+});
+
+test("refuses an edit to the fixes file itself", () => {
+	const work = makeRepo({ "src/a.ts": "const a = 1\n" });
+	const { json } = run(work, "apply", [
+		{ edits: [{ after: "x", before: "{", file: ".code-review-fixes.json" }], id: "1" },
+	]);
+
+	assert.deepEqual(json.failed, [
+		{ file: ".code-review-fixes.json", id: "1", reason: "path is the fixes file" },
+	]);
+});
+
+test("writes a patch with new files to the code-review directory, leaving out the fixes file and node_modules", () => {
+	const work = makeRepo({ ".gitignore": "", "src/a.ts": "const a = 1\n" });
+	symlinkSync(tmpdir(), join(work, "node_modules"));
+	run(work, "apply", [
+		{ edits: [{ after: "const a = 10", before: "const a = 1", file: "src/a.ts" }], id: "1" },
+		{ edits: [{ after: "test('a', () => {})\n", before: "", file: "src/a.test.ts" }], id: "2" },
+	]);
+	const out = join(work, ".git", "code-review", "feat-x.patch");
+
+	const result = spawnSync("node", [script, "patch", "--work", work, "--out", out], {
+		encoding: "utf8",
+		env: cleanGitEnv,
+	});
+
+	assert.equal(result.status, 0, result.stderr);
+	const patch = readFileSync(out, "utf8");
+	assert.match(patch, /\+const a = 10/);
+	assert.match(patch, /b\/src\/a\.test\.ts/);
+	assert.doesNotMatch(patch, /code-review-fixes|node_modules/);
+});
+
+test("refuses a patch path outside the code-review directory", () => {
+	const work = makeRepo({ "src/a.ts": "const a = 1\n" });
+
+	for (const out of [
+		join(work, "x.patch"),
+		join(work, ".git", "code-review", "x.txt"),
+		join(work, ".git", "hooks", "x.patch"),
+	]) {
+		const result = spawnSync("node", [script, "patch", "--work", work, "--out", out], {
+			encoding: "utf8",
+			env: cleanGitEnv,
+		});
+		assert.equal(result.status, 2, out);
+	}
 });

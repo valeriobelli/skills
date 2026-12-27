@@ -1,19 +1,25 @@
 // Applies a review's proposed fixes inside a scratch worktree, for the code-review skill's verify step.
-// Usage: node verify.mjs apply --work <dir> [--except <fix id>] < fixes.json
-//        node verify.mjs reset --work <dir> < fixes.json
+// Usage: node verify.mjs apply --work <dir> --fixes <file> [--except <fix id>]
+//        node verify.mjs reset --work <dir> --fixes <file>
+//        node verify.mjs patch --work <dir> --out <git common dir>/code-review/<name>.patch
+// --fixes defaults to <dir>/.code-review-fixes.json; the file sits inside the scratch worktree so removing
+// the worktree removes it, and no fix may edit it.
 // Input: {"fixes":[{"id":"1","edits":[{"file":"src/a.ts","before":"old text","after":"new text"}]}]}
 //   An edit replaces the one occurrence of `before` with `after`. `before: ""` creates the file.
 // Every run first restores each file any fix touches to its HEAD content (or removes it when HEAD lacks it),
 // then applies the fixes in order, so runs are repeatable. A fix applies whole or not at all.
 // Output: JSON {"applied":[ids],"skipped":[ids],"failed":[{"id","file","reason"}]} on stdout.
+// `patch` stages every change except node_modules and the fixes file in the scratch worktree's own index and
+// writes `git diff --cached --binary` to --out, which must sit in the code-review directory of the git common dir.
 // Exit codes: 0 ok (check "failed"), 2 invalid arguments, input, or git failure. No dependencies.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 const MAX_BUFFER = 64 * 1024 * 1024;
+const FIXES_FILE = ".code-review-fixes.json";
 const FORBIDDEN_SEGMENTS = new Set([".git", "node_modules"]);
 
 const fail = (message) => {
@@ -40,6 +46,7 @@ const checkPath = (work, file) => {
 	if (typeof file !== "string" || file === "" || isAbsolute(file)) return "path must be relative";
 	const segments = file.split(/[\\/]/);
 	if (segments.includes("..")) return "path must stay inside the worktree";
+	if (file === FIXES_FILE) return "path is the fixes file";
 	if (segments.some((segment) => FORBIDDEN_SEGMENTS.has(segment)))
 		return "path is in .git or node_modules";
 	let existing = resolve(work, file);
@@ -49,12 +56,12 @@ const checkPath = (work, file) => {
 		return "path resolves outside the worktree";
 };
 
-const readInput = () => {
+const readInput = (path) => {
 	let parsed;
 	try {
-		parsed = JSON.parse(readFileSync(0, "utf8"));
+		parsed = JSON.parse(readFileSync(path, "utf8"));
 	} catch (error) {
-		fail(`stdin is not JSON: ${error.message}`);
+		fail(`fixes file is not readable JSON: ${error.message}`);
 	}
 	if (!parsed || !Array.isArray(parsed.fixes)) fail('input needs a "fixes" array');
 	const ids = new Set();
@@ -90,14 +97,42 @@ const applyEdit = (contents, edit) => {
 	);
 };
 
+const writePatch = (work, out) => {
+	if (!out) fail("patch needs --out");
+	const commonDir = realpathSync(
+		git(work, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString("utf8").trim(),
+	);
+	const target = resolve(out);
+	const parent = dirname(dirname(target));
+	const inCodeReviewDir =
+		basename(dirname(target)) === "code-review" &&
+		existsSync(parent) &&
+		realpathSync(parent) === commonDir;
+	if (!inCodeReviewDir || !target.endsWith(".patch")) {
+		fail(`--out must be a .patch file directly inside ${resolve(commonDir, "code-review")}`);
+	}
+	git(work, ["add", "-A", "--", ".", ":!node_modules", `:!${FIXES_FILE}`]);
+	const patch = git(work, ["diff", "--cached", "--binary"]);
+	mkdirSync(dirname(target), { recursive: true });
+	writeFileSync(target, patch);
+	process.stdout.write(`${JSON.stringify({ bytes: patch.length, patch: target }, null, "\t")}\n`);
+};
+
 const main = () => {
 	const { positionals, values } = parseArgs({
 		allowPositionals: true,
-		options: { except: { type: "string" }, work: { type: "string" } },
+		options: {
+			except: { type: "string" },
+			fixes: { type: "string" },
+			out: { type: "string" },
+			work: { type: "string" },
+		},
 	});
 	const [command] = positionals;
-	if (command !== "apply" && command !== "reset")
-		fail("usage: verify.mjs apply|reset --work <dir> [--except <id>]");
+	if (!["apply", "patch", "reset"].includes(command))
+		fail(
+			"usage: verify.mjs apply|reset|patch --work <dir> [--fixes <file>] [--except <id>] [--out <file>]",
+		);
 	if (!values.work || !existsSync(values.work)) fail("--work must be an existing directory");
 	const work = realpathSync(values.work);
 	try {
@@ -106,7 +141,12 @@ const main = () => {
 		fail("--work is not a git worktree with a HEAD commit");
 	}
 
-	const fixes = readInput();
+	if (command === "patch") {
+		writePatch(work, values.out);
+		return;
+	}
+
+	const fixes = readInput(values.fixes ?? resolve(work, FIXES_FILE));
 	const result = { applied: [], failed: [], skipped: [] };
 	const touched = new Set();
 	const rejected = new Map();

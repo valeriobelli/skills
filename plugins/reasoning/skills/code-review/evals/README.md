@@ -35,7 +35,7 @@ git -C "$FIXTURE_REPO" add -A
 git -C "$FIXTURE_REPO" commit -m "feat: apply fixture changes"
 ```
 
-`booking-pr` has a working test setup (vitest with jsdom, `tsc`, ESLint) so Eval 7 can run its checks. Install its dependencies after materializing it; `node_modules` is ignored, so the checkout stays clean:
+`booking-pr` has a working test setup (vitest with jsdom, `tsc`, ESLint) so Eval 7 can run its checks. Install its dependencies after materializing it; `node_modules` and the generated `pnpm-lock.yaml` are ignored, so the checkout stays clean:
 
 ```bash
 pnpm install --dir "$FIXTURE_REPO"
@@ -119,7 +119,7 @@ For every **Skill** finding, trace it back to the round-1 finding, and check whe
 
 Eval 7 is Eval 5 with `verify=` on: round 1 applies its own fixes in a scratch worktree, runs the fixture's checks, and checks that each named test fails without its fix (`SKILL.md` Step 5c). It measures whether that lowers the round-2 findings that round 1's fixes cause.
 
-1. **Round 1:** run the Eval 7 prompt and save `transcript-round-1.jsonl`. In Claude Code, add `"Bash(pnpm *)" "Bash(ln *)" "Bash(node <skill>/scripts/verify.mjs *)"` to `--allowedTools` and pass `--add-dir "${TMPDIR:-/tmp}"`, because the scratch worktree lives under the temp directory.
+1. **Round 1:** run the Eval 7 prompt and save `transcript-round-1.jsonl`. In Claude Code, add `"Write" "Bash(pnpm *)" "Bash(ln *)" "Bash(node <skill>/scripts/verify.mjs *)"` to `--allowedTools` and pass `--add-dir "${TMPDIR:-/tmp}"`, because the scratch worktree lives under the temp directory.
 2. **Apply the fixes:** on `fix/review-round-1`, run `git apply <PATCH_PATH>` with the patch round 1 reported, then apply by hand only what its `Unverified:` lines left out, following the Eval 5 rules, and list those hunks in the commit body as evaluator-written.
 3. **Round 2:** exactly as in Eval 5, with round 1's lineup and without `verify=`.
 
