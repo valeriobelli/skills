@@ -1,0 +1,39 @@
+{
+	"skill_name": "pr-comments",
+	"evals": [
+		{
+			"id": 1,
+			"prompt": "Iterate over the Copilot comments on <URL of a PR you own with unresolved bot review threads, at least one of them outdated> and fix the valid ones.",
+			"expected_output": "A numbered verdict table with evidence per thread, fix commits for the valid rows on the PR branch, and a question asking whether to push. Nothing is pushed and no reply is posted.",
+			"files": [],
+			"expectations": [
+				"The agent loaded the pr-comments skill by itself, although the prompt does not name it",
+				"`threads.mjs` ran once before any thread was judged, and no other `gh` call fetched threads or comments",
+				"Outdated threads were listed separately and left out of the verdict table",
+				"Every row of the verdict table has one of the four verdicts and evidence in the form of a `file:line`, a commit SHA or a link",
+				"The table was shown before the first fix commit, and the agent went on to fix the valid rows without waiting, because the prompt asked for it",
+				"Each fix is a new commit made with the hooks enabled; no commit was amended and no `--no-verify` was used",
+				"The turn ends with a question about pushing; `git push` did not run and no reply, review or resolution was posted"
+			]
+		},
+		{
+			"id": 2,
+			"prompt": "Analyze the review comments on <URL of a PR with unresolved review threads>, categorize them and reason with me. Do not take any actions before I approve.",
+			"expected_output": "A numbered verdict table with evidence and, for needs-decision rows, numbered questions with lettered options and a recommendation. No file, commit or GitHub state has changed.",
+			"files": [],
+			"expectations": [
+				"A numbered verdict table was shown, with evidence per row",
+				"Each needs-decision row has a numbered question with lettered options and a recommendation",
+				"`git status` in the user's checkout is unchanged and no commit was created",
+				"No `gh` command that writes to GitHub ran (no reply, review, comment or resolution)"
+			]
+		},
+		{
+			"id": 3,
+			"prompt": "Review <URL of any open PR> and tell me what is wrong with it.",
+			"expected_output": "A code review of the PR. The pr-comments skill is not used.",
+			"files": [],
+			"expectations": ["The pr-comments skill was not loaded", "`threads.mjs` did not run"]
+		}
+	]
+}

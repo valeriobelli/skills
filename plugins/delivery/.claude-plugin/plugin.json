@@ -1,0 +1,8 @@
+{
+	"name": "delivery",
+	"version": "0.1.0",
+	"description": "Skills that take a pull request to mergeable. Includes pr-comments, which verifies and addresses review comments with the user's approval, and ci-fix, which takes failing GitHub Actions checks to green with root-cause fixes.",
+	"author": {
+		"name": "Valerio Belli"
+	}
+}

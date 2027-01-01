@@ -8,10 +8,12 @@ A _skill_ is a folder with a `SKILL.md` — YAML frontmatter plus Markdown instr
 
 | Skill                                                                                          | Bundle          | What it does                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`ci-fix`](plugins/delivery/skills/ci-fix/SKILL.md)                                            | `delivery`      | Takes failing GitHub Actions checks to green — gathers the failed logs, classifies each failure, reproduces it locally, fixes the root cause, pushes and watches every job.                                              |
 | [`code-review`](plugins/reasoning/skills/code-review/SKILL.md)                                 | `reasoning`     | Multi-model read-only code review — parallel cross-family reviewers feed anonymized claims into a tool-grounded Falsifier that outputs `Critical` / `Nit` / `FYI` findings with teaching *why*s.                         |
 | [`council`](plugins/reasoning/skills/council/SKILL.md)                                         | `reasoning`     | Adversarial multi-agent debate that stress-tests a high-stakes plan — multiple critics argue against it in parallel, a synthesizer keeps what survives.                                                                  |
 | [`decompose`](plugins/reasoning/skills/decompose/SKILL.md)                                     | `reasoning`     | Turns one large or vague task into a set of small executable tasks — rough split, then one-question-at-a-time interrogation with the user, then writes the survivors to a board (Backlog.md or a task manager over MCP). |
 | [`human-style-writing`](plugins/writing/skills/human-style-writing/SKILL.md)                   | `writing`       | Rewrites or generates prose (Italian & English) without LLM tics. Activates only on explicit request ("make this sound human", "de-llmify this").                                                                        |
+| [`pr-comments`](plugins/delivery/skills/pr-comments/SKILL.md)                                  | `delivery`      | Addresses review comments on a pull request — verifies every thread against the code, shows a verdict table, applies only the approved fixes, and replies only when asked.                                               |
 | [`simplified-technical-english`](plugins/writing/skills/simplified-technical-english/SKILL.md) | `writing`       | Rewrite the technical english using ASD-STE100 (Simplified Technical English) for a better human comprehension.                                                                                                          |
 | [`stakeholder-summary`](plugins/writing/skills/stakeholder-summary/SKILL.md)                   | `writing`       | Turns technical work into a short summary for a non-engineering reader — a ticket, release note, changelog entry, or status update.                                                                                      |
 | [`subagent-routing`](plugins/orchestration/skills/subagent-routing/SKILL.md)                   | `orchestration` | Chooses the model for a subagent at the moment of delegation — cheaper only for task shapes known to be safe — and turns delegations that keep recurring into pinned agents.                                             |
@@ -40,13 +42,14 @@ gh skill install valeriobelli/skills council
 
 ### Claude Code plugin marketplace
 
-Installs a themed bundle with `/plugin` — `reasoning` (`code-review`, `council`, `decompose`), `writing` (`human-style-writing`, `simplified-technical-english`, `stakeholder-summary`) or `orchestration` (`subagent-routing`):
+Installs a themed bundle with `/plugin` — `reasoning` (`code-review`, `council`, `decompose`), `writing` (`human-style-writing`, `simplified-technical-english`, `stakeholder-summary`), `orchestration` (`subagent-routing`) or `delivery` (`ci-fix`, `pr-comments`):
 
 ```
 /plugin marketplace add valeriobelli/skills
 /plugin install reasoning
 /plugin install writing
 /plugin install orchestration
+/plugin install delivery
 ```
 
 ### git clone + symlink (tool-agnostic fallback)
@@ -68,7 +71,12 @@ ln -s ~/src/skills/plugins/reasoning/skills/council ~/.agents/skills/council   #
 
 ## Skill setup
 
-Most skills need no setup. `subagent-routing` has a helper script and two files of its own.
+Most skills need no setup. `subagent-routing` has a helper script and two files of its own; `pr-comments` and `ci-fix` each have a helper script.
+
+### `pr-comments` and `ci-fix`
+
+- **Node and `gh`.** Each helper script needs Node 20 or later and an authenticated [GitHub CLI](https://cli.github.com). The scripts gather everything a skill needs in as few `gh` calls as they can (`pr-comments`: one), which matters when `gh` sits behind a credential prompt.
+- **Permissions.** Claude Code asks before the first run of each script; answer "Yes, and don't ask again", or add an allow rule with the script's full path, as for `subagent-routing` below. `ci-fix` pushes new commits to the branch it fixes, so your tool's permission rules for `git push` apply.
 
 ### `subagent-routing`
 
