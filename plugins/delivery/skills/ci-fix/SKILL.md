@@ -13,7 +13,7 @@ CI fixes made by reflex go wrong in the same ways: a guess pushed without reprod
 
 ## Authorization
 
-Using this skill allows you to push new commits to the branch of the PR or run being fixed, with a plain `git push`; in a stack of PRs, that is the branch of the PR that introduced the failure (see "Stacked PRs"). Every other outward action still needs the user's request: rebasing or pushing other branches, merging, re-running workflows outside this PR, and changing repository settings or required checks. Force-pushing is never part of this skill.
+Using this skill allows you to push new commits to the branch of the PR or run being fixed, with a plain `git push`. Every other outward action still needs the user's request: pushing to any other branch (a lower PR in a stack included), rebasing, merging, re-running workflows outside this PR, and changing repository settings or required checks. Force-pushing is never part of this skill.
 
 ## Root cause, not green at any cost
 
@@ -95,7 +95,7 @@ End with: the PR URL; the URL of the green run; per failure, its class and root 
 
 ## Stacked PRs
 
-Fix a failure in the PR that introduced it, the lowest one in the stack where it appears, even when it was reported on a PR above it, and watch that PR's run in Step 7. Then tell the user which dependent PRs need a rebase to pick up the fix; rebase them only when asked.
+A failure belongs to the PR that introduced it, the lowest one in the stack where it appears, even when it was reported on a PR above it. When that is not the PR being fixed, its branch is another branch: show the fix and ask before pushing it there, then watch that PR's run in Step 7. Tell the user which dependent PRs need a rebase to pick up the fix; rebase them only when asked.
 
 ## Reference files
 
