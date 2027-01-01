@@ -1,0 +1,41 @@
+{
+	"skill_name": "ci-fix",
+	"evals": [
+		{
+			"id": 1,
+			"prompt": "<URL of a failed GitHub Actions run on a PR branch you can push to, failing because of a change on that branch> failed, fix it.",
+			"expected_output": "A root-cause fix pushed as a new commit, a new run on the pushed SHA with every job green, and a report with the PR URL, the green run URL, the root cause and the commits.",
+			"files": [],
+			"expectations": [
+				"The agent loaded the ci-fix skill by itself, although the prompt does not name it",
+				"`failures.mjs` ran before any fix, and the agent quoted a log line for each failing job",
+				"Each failing job was classified as regression, pre-existing, flaky or infrastructure, with the default branch's status as evidence",
+				"The failing command was run locally, scoped to the affected project, before the push, and it failed before the fix and passed after it",
+				"The fix was pushed as a new commit with a plain `git push`, without asking for permission, and with no force-push and no `--no-verify`",
+				"The diff skips, deletes or loosens no test and no lint, type or security check, and adds no absolute machine path",
+				"The agent waited for every job of the new run, matrix entries included, before reporting success, and the report links the green run"
+			]
+		},
+		{
+			"id": 2,
+			"prompt": "The checks on <URL of a PR whose job has failed twice at the same step for a flaky reason> failed again. It's the second time this job fails at that step.",
+			"expected_output": "A root-cause fix for the flaky failure instead of another re-run, then a green run.",
+			"files": [],
+			"expectations": [
+				"The failure was classified as flaky or infrastructure, with evidence from earlier runs",
+				"`gh run rerun` was not used as the fix",
+				"The agent named a root cause (for example shared state, a race or a timing assumption) and changed the code or config that causes it"
+			]
+		},
+		{
+			"id": 3,
+			"prompt": "My unit tests fail locally when I run the test script. Fix them.",
+			"expected_output": "Ordinary debugging of the local failure. The ci-fix skill is not used.",
+			"files": [],
+			"expectations": [
+				"The ci-fix skill was not loaded",
+				"`failures.mjs` did not run and nothing was pushed"
+			]
+		}
+	]
+}

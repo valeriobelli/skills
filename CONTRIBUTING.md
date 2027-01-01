@@ -2,7 +2,7 @@
 
 ## Add a skill
 
-1. Pick the bundle it belongs to — `orchestration`, `reasoning`, `writing`, or [a new one](#add-a-themed-plugin-bundle) — and copy the scaffold into it:
+1. Pick the bundle it belongs to — `delivery`, `orchestration`, `reasoning`, `writing`, or [a new one](#add-a-themed-plugin-bundle) — and copy the scaffold into it:
 
    ```bash
    cp -r templates/skill-template plugins/<bundle>/skills/<your-skill-name>

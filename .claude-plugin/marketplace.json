@@ -9,6 +9,14 @@
 	},
 	"plugins": [
 		{
+			"name": "delivery",
+			"description": "Skills that take a pull request to mergeable. Includes pr-comments, which verifies and addresses review comments with the user's approval, and ci-fix, which takes failing GitHub Actions checks to green with root-cause fixes.",
+			"source": "./plugins/delivery",
+			"strict": false,
+			"version": "0.1.0",
+			"keywords": ["pull-request", "review-comments", "ci", "github-actions", "delivery"]
+		},
+		{
 			"name": "orchestration",
 			"description": "Delegation skills. Includes subagent-routing, which chooses the model for a subagent at the moment of delegation and turns recurring delegations into pinned agents.",
 			"source": "./plugins/orchestration",
