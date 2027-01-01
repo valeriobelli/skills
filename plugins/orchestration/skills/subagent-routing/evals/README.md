@@ -12,7 +12,7 @@ make test
 
 `make test` relies on Node to expand a glob, which Node 20 cannot do. CI uses the version in `.node-version`. On an older Node, run the file directly: `node --test plugins/orchestration/skills/subagent-routing/evals/routing.test.mjs`.
 
-Each test uses its own temporary directories, so it never touches your real ledger or routing file.
+Each test uses its own temporary directories, so it never touches your real ledger or routing file. Stand-ins replace git and the GitHub API, so no test runs git or reaches the network.
 
 ## Behaviour evals
 

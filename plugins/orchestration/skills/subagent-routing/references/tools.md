@@ -55,7 +55,7 @@ Run `context` again when the session moves to another directory, for example int
 1. It is in the catalogue and its status is `active`.
 2. Price guard. Compare the input price in the base entry of `cost`, the entry with no `tier` field. When the session model and the candidate both have one, the candidate's must be lower. An empty `cost` list means the price is missing: skip this check. A price of `0` is a real price, not a missing one.
 
-Pass the reference exactly as listed, variant included. The target is inherit when the tier is absent from `candidates`, when its list is empty, or when no reference passes. Never add a reference of your own: the script has already removed the ones that the project restriction excludes.
+Pass the reference exactly as listed, variant included. The target is inherit when the tier is absent from `candidates`, when its list is empty, or when no reference passes. Never add a reference of your own: the script has already removed the ones that the rules in the routing file exclude.
 
 **No candidates** (`candidates` is `null`, or the script could not run). Stay on the session's provider. If the session model is a Claude model, look on that provider for the row's family (`haiku` for small, `sonnet` for mid):
 
@@ -81,7 +81,7 @@ Do not use the agent when its definition has a `model` on a provider other than 
 
 Do not use it either when you cannot find the definition, or when you could not determine the session provider. In all these cases, spawn the general agent with the same instructions and no model.
 
-The candidates check covers a provider that the user removed from `routes.json` by hand, after the agent was pinned.
+The candidates check covers a provider that the user removed from `routes.json` by hand, after the agent was pinned. It also covers the providers that `restrict` and `publicOnly` exclude, which `restricted` does not show.
 
 **Limit.** Models are enabled per project, so a reference that works in one repository can be missing in another. The catalogue check covers this.
 
@@ -106,7 +106,7 @@ Run this when `record` prints `"promote": true`.
 | Any other case, and `shape.projects` has two or more entries                                    | Global  |
 | Any other case, and `shape.projects` has one entry                                              | Project |
 
-The second row keeps a pinned model out of every restricted project. It applies also when the model is on the session's provider: a later session in a restricted project can run on another provider, and a global agent would then send work to the provider it pins. A project-scope agent exists only in the project it was written in. For that row, also add the file's path to the exclude file that `git rev-parse --git-path info/exclude` prints, so that the agent stays on this machine and does not reach a teammate who restricted the repository.
+The second row keeps a pinned model out of every project that a rule in the routing file limits. `hasRestrictions` is `true` when the file has any rule: `sameProviderOnly`, `restrict` or `publicOnly`. It applies also when the model is on the session's provider: a later session in a restricted project can run on another provider, and a global agent would then send work to the provider it pins. A project-scope agent exists only in the project it was written in. For that row, also add the file's path to the exclude file that `git rev-parse --git-path info/exclude` prints, so that the agent stays on this machine and does not reach a teammate who restricted the repository.
 
 The second row does not cover one case: a later session in the same project, on another provider. The agent then sends work to the provider of the session that promoted it, which already received code from that project.
 

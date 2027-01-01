@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { decide, githubRepo } from "../scripts/routing.mjs";
 
 const script = join(import.meta.dirname, "..", "scripts", "routing.mjs");
 
@@ -44,6 +45,8 @@ function run(dirs, args, { cwd = dirs.work, env = {} } = {}) {
 		encoding: "utf8",
 		env: {
 			...process.env,
+			// No git on the PATH, so the script never runs real git in a test.
+			PATH: join(dirs.root, "no-bin"),
 			SUBAGENT_ROUTING_STATE_DIR: dirs.state,
 			SUBAGENT_ROUTING_CONFIG_DIR: dirs.config,
 			...env,
@@ -294,6 +297,350 @@ test("a routing file that cannot be read is invalid, not missing", () => {
 	assert.equal(json.routesStatus, "invalid");
 	assert.match(json.routesProblem, /cannot be read/);
 	assert.equal(json.restricted, null);
+});
+
+const threeProviders = {
+	small: ["claude-agent/haiku", "opencode/claude-haiku-5.5", "github-copilot/claude-haiku-5.5"],
+	mid: ["openrouter/anthropic/claude-sonnet-5.5#high", "opencode/claude-sonnet-5.5"],
+	large: ["claude-agent/opus"],
+};
+
+// Stand-ins for git and fetch, so that no test runs real git or reaches the network.
+function fakeGit({ commonDir, remote } = {}) {
+	const calls = [];
+	const git = (args) => {
+		calls.push(args.join(" "));
+		const output = args[0] === "rev-parse" ? commonDir : remote;
+		if (output === undefined) throw new Error("fatal: not a git repository");
+		return output;
+	};
+	return Object.assign(git, { calls });
+}
+
+// The script catches what fetch throws, so a test checks `urls` to see whether it was called.
+function fakeFetch(respond = () => new Response("{}", { status: 500 })) {
+	const urls = [];
+	const fetch = (url, init) => {
+		urls.push(url);
+		assert.ok(init.signal instanceof AbortSignal);
+		// Like fetch, reject instead of throwing.
+		return new Promise((resolve) => {
+			resolve(respond());
+		});
+	};
+	return Object.assign(fetch, { urls });
+}
+
+function github(status, body) {
+	return () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+}
+
+function timeout() {
+	throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+}
+
+function networkError() {
+	throw new TypeError("fetch failed");
+}
+
+test("restrict keeps only its providers in a project under its prefix", async () => {
+	const dirs = sandbox();
+	const routes = {
+		tiers: threeProviders,
+		restrict: [{ prefix: dirs.work, providers: ["claude-agent", "openrouter"] }],
+	};
+	const nested = join(dirs.work, "packages", "api");
+	mkdirSync(nested, { recursive: true });
+	const inside = await decide({ routes, cwd: nested, provider: "claude-agent", git: fakeGit() });
+	assert.deepEqual(inside.candidates, {
+		small: ["claude-agent/haiku"],
+		mid: ["openrouter/anthropic/claude-sonnet-5.5#high"],
+		large: ["claude-agent/opus"],
+	});
+	assert.equal(inside.restricted, false);
+	assert.equal(inside.hasRestrictions, true);
+	assert.deepEqual(inside.matchedPrefixes, { sameProviderOnly: [], restrict: [dirs.work] });
+	assert.deepEqual(inside.excludedProviders, {
+		opencode: ["restrict"],
+		"github-copilot": ["restrict"],
+	});
+
+	const outside = await decide({
+		routes,
+		cwd: dirs.workOther,
+		provider: "claude-agent",
+		git: fakeGit(),
+	});
+	assert.deepEqual(outside.candidates, threeProviders);
+	assert.deepEqual(outside.matchedPrefixes, { sameProviderOnly: [], restrict: [] });
+	assert.deepEqual(outside.excludedProviders, {});
+});
+
+test("several matching restrict entries keep only the providers they share", async () => {
+	const dirs = sandbox();
+	const routes = {
+		tiers: threeProviders,
+		restrict: [
+			{ prefix: dirs.root, providers: ["claude-agent", "openrouter"] },
+			{ prefix: dirs.work, providers: ["openrouter", "opencode"] },
+		],
+	};
+	// The session's provider gets no exception.
+	const both = await decide({ routes, cwd: dirs.work, provider: "claude-agent", git: fakeGit() });
+	assert.deepEqual(both.candidates, {
+		small: [],
+		mid: ["openrouter/anthropic/claude-sonnet-5.5#high"],
+		large: [],
+	});
+	assert.deepEqual(both.matchedPrefixes.restrict, [dirs.root, dirs.work]);
+
+	const one = await decide({ routes, cwd: dirs.workOther, git: fakeGit() });
+	assert.deepEqual(one.candidates, {
+		small: ["claude-agent/haiku"],
+		mid: ["openrouter/anthropic/claude-sonnet-5.5#high"],
+		large: ["claude-agent/opus"],
+	});
+});
+
+test("a worktree outside the prefix matches through its main checkout", async () => {
+	const dirs = sandbox();
+	const worktree = join(dirs.root, "tool", "worktree", "feature");
+	mkdirSync(worktree, { recursive: true });
+	const routes = {
+		tiers: threeProviders,
+		sameProviderOnly: [dirs.work],
+		restrict: [{ prefix: dirs.work, providers: ["claude-agent", "openrouter"] }],
+	};
+	const git = fakeGit({ commonDir: join(dirs.work, ".git") });
+	const json = await decide({ routes, cwd: worktree, provider: "claude-agent", git });
+	assert.deepEqual(git.calls, ["rev-parse --path-format=absolute --git-common-dir"]);
+	assert.equal(json.restricted, true);
+	assert.deepEqual(json.matchedPrefixes, { sameProviderOnly: [dirs.work], restrict: [dirs.work] });
+	assert.deepEqual(json.candidates, {
+		small: ["claude-agent/haiku"],
+		mid: [],
+		large: ["claude-agent/opus"],
+	});
+
+	// A bare repository under the prefix counts as the main checkout.
+	const bare = fakeGit({ commonDir: join(dirs.work, "repo.git") });
+	assert.equal((await decide({ routes, cwd: worktree, git: bare })).restricted, true);
+
+	// A main checkout elsewhere, or no git at all: only the working directory counts.
+	const others = [fakeGit({ commonDir: join(dirs.workOther, ".git") }), fakeGit()];
+	const unmatched = await Promise.all(
+		others.map((other) => decide({ routes, cwd: worktree, provider: "claude-agent", git: other })),
+	);
+	for (const result of unmatched) {
+		assert.equal(result.restricted, false);
+		assert.deepEqual(result.candidates, threeProviders);
+	}
+});
+
+test("a public-only provider stays when GitHub says the repository is public", async () => {
+	const dirs = sandbox();
+	const routes = { tiers: threeProviders, publicOnly: ["opencode"] };
+	const git = fakeGit({ remote: "git@github.com:octo/widgets.git" });
+	const fetch = fakeFetch(github(200, { private: false }));
+	const json = await decide({ routes, cwd: dirs.work, provider: "claude-agent", git, fetch });
+	assert.deepEqual(fetch.urls, ["https://api.github.com/repos/octo/widgets"]);
+	assert.equal(json.publicRepo, true);
+	assert.equal(json.restricted, false);
+	assert.equal(json.hasRestrictions, true);
+	assert.deepEqual(json.excludedProviders, {});
+	assert.deepEqual(json.candidates, threeProviders);
+});
+
+test("a public-only provider is dropped unless GitHub confirms the repository is public", async () => {
+	const dirs = sandbox();
+	const routes = { tiers: threeProviders, publicOnly: ["opencode"] };
+	const git = fakeGit({ remote: "https://github.com/octo/widgets.git" });
+	const answers = [
+		github(200, { private: true }),
+		github(404, { message: "Not Found" }),
+		github(403, { message: "API rate limit exceeded" }),
+		github(200, "{ not json"),
+		github(200, {}),
+		timeout,
+		networkError,
+	];
+	await Promise.all(
+		answers.map(async (answer) => {
+			const fetch = fakeFetch(answer);
+			const json = await decide({ routes, cwd: dirs.work, provider: "opencode", git, fetch });
+			assert.equal(fetch.urls.length, 1);
+			assert.equal(json.publicRepo, false);
+			assert.deepEqual(json.excludedProviders, { opencode: ["publicOnly"] });
+			assert.deepEqual(json.candidates, {
+				small: ["claude-agent/haiku", "github-copilot/claude-haiku-5.5"],
+				mid: ["openrouter/anthropic/claude-sonnet-5.5#high"],
+				large: ["claude-agent/opus"],
+			});
+		}),
+	);
+});
+
+test("a repository with no GitHub origin is not public, and GitHub is not asked", async () => {
+	const dirs = sandbox();
+	const routes = { tiers: threeProviders, publicOnly: ["opencode"] };
+	const remotes = [
+		"git@gitlab.com:octo/widgets.git",
+		"https://github.example.com/octo/widgets",
+		// An SSH host alias hides the host, so it is not recognised.
+		"git@github-work:octo/widgets.git",
+		undefined,
+	];
+	await Promise.all(
+		remotes.map(async (remote) => {
+			const fetch = fakeFetch();
+			const json = await decide({ routes, cwd: dirs.work, git: fakeGit({ remote }), fetch });
+			assert.deepEqual(fetch.urls, [], String(remote));
+			assert.equal(json.publicRepo, false);
+			assert.deepEqual(json.excludedProviders, { opencode: ["publicOnly"] });
+		}),
+	);
+});
+
+test("GitHub is asked only when a public-only provider could be a candidate", async () => {
+	const dirs = sandbox();
+	const remote = "git@github.com:octo/widgets.git";
+	const cases = [
+		{ tiers: threeProviders, publicOnly: [] },
+		{ tiers: threeProviders, publicOnly: ["not-in-tiers"] },
+		{
+			tiers: threeProviders,
+			publicOnly: ["opencode"],
+			restrict: [{ prefix: dirs.work, providers: ["claude-agent"] }],
+		},
+	];
+	await Promise.all(
+		cases.map(async (routes) => {
+			const fetch = fakeFetch();
+			const json = await decide({ routes, cwd: dirs.work, git: fakeGit({ remote }), fetch });
+			assert.deepEqual(fetch.urls, [], JSON.stringify(routes));
+			assert.equal(json.publicRepo, null);
+		}),
+	);
+});
+
+test("a routing file without the new keys behaves as before", async () => {
+	const dirs = sandbox();
+	const git = fakeGit();
+	const fetch = fakeFetch();
+	const plain = await decide({ routes: { tiers: twoProviders }, cwd: dirs.work, git, fetch });
+	assert.deepEqual(plain.candidates, twoProviders);
+	assert.equal(plain.restricted, false);
+	assert.equal(plain.hasRestrictions, false);
+	assert.equal(plain.publicRepo, null);
+	// With no prefix to match, git is not run.
+	assert.deepEqual(git.calls, []);
+
+	const routes = { tiers: twoProviders, sameProviderOnly: [dirs.work] };
+	const json = await decide({ routes, cwd: dirs.work, provider: "claude-agent", git, fetch });
+	assert.equal(json.restricted, true);
+	assert.deepEqual(json.candidates, {
+		small: ["claude-agent/haiku"],
+		mid: [],
+		large: ["claude-agent/opus"],
+	});
+	assert.deepEqual(json.excludedProviders, {
+		"github-copilot": ["sameProviderOnly"],
+		openrouter: ["sameProviderOnly"],
+	});
+	assert.deepEqual(fetch.urls, []);
+});
+
+test("githubRepo reads owner and repository from GitHub remotes only", () => {
+	const remotes = {
+		"git@github.com:octo/widgets.git": "octo/widgets",
+		"git@github.com:octo/widgets": "octo/widgets",
+		"ssh://git@github.com/octo/widgets.git": "octo/widgets",
+		"ssh://git@github.com:22/octo/widgets": "octo/widgets",
+		"https://github.com/octo/widgets.git": "octo/widgets",
+		"https://github.com/octo/widgets/": "octo/widgets",
+		"https://user@GitHub.com/octo/my.repo-name_1": "octo/my.repo-name_1",
+		"git@gitlab.com:octo/widgets.git": null,
+		"git@github-work:octo/widgets.git": null,
+		"https://github.com.example.org/octo/widgets": null,
+		"https://github.com/octo/widgets/tree/main": null,
+		"https://github.com/octo": null,
+		"git@github.com:octo/..": null,
+		"https://github.com/octo/wid%2Fgets": null,
+		"/srv/git/widgets.git": null,
+		"../widgets": null,
+		"": null,
+	};
+	for (const [remote, repo] of Object.entries(remotes)) {
+		assert.equal(githubRepo(remote), repo, remote);
+	}
+});
+
+test("context applies restrict and publicOnly from the routing file", () => {
+	const dirs = sandbox();
+	writeRoutes(dirs, {
+		version: 1,
+		tiers: threeProviders,
+		restrict: [{ prefix: "~/work", providers: ["claude-agent", "openrouter"] }],
+		publicOnly: ["opencode"],
+	});
+	const env = { HOME: dirs.root };
+	const work = ok(dirs, ["context", "--provider", "claude-agent"], { env });
+	assert.equal(work.routesStatus, "ok");
+	assert.equal(work.restricted, false);
+	assert.equal(work.hasRestrictions, true);
+	assert.deepEqual(work.matchedPrefixes, { sameProviderOnly: [], restrict: ["~/work"] });
+	// opencode is already excluded, so GitHub is not asked.
+	assert.equal(work.publicRepo, null);
+	assert.deepEqual(work.candidates.small, ["claude-agent/haiku"]);
+
+	// The sandbox has no git and no remote, so the project is not public.
+	const other = ok(dirs, ["context", "--provider", "claude-agent"], { cwd: dirs.workOther, env });
+	assert.equal(other.publicRepo, false);
+	assert.deepEqual(other.excludedProviders, { opencode: ["publicOnly"] });
+	assert.deepEqual(other.candidates.small, [
+		"claude-agent/haiku",
+		"github-copilot/claude-haiku-5.5",
+	]);
+});
+
+test("a routing file with a malformed restrict or publicOnly is invalid", () => {
+	const dirs = sandbox();
+	const rule = (overrides) => ({ prefix: dirs.work, providers: ["claude-agent"], ...overrides });
+	const malformed = [
+		{ restrict: {} },
+		{ restrict: [dirs.work] },
+		{ restrict: [null] },
+		{ restrict: [rule({ note: "extra" })] },
+		{ restrict: [{ Prefix: dirs.work, providers: ["claude-agent"] }] },
+		{ restrict: [rule({ prefix: undefined })] },
+		{ restrict: [rule({ prefix: "work" })] },
+		{ restrict: [rule({ prefix: "~work" })] },
+		{ restrict: [rule({ providers: undefined })] },
+		{ restrict: [rule({ providers: [] })] },
+		{ restrict: [rule({ providers: "claude-agent" })] },
+		{ restrict: [rule({ providers: ["claude-agent/haiku"] })] },
+		{ restrict: [rule({ providers: ["claude agent"] })] },
+		{ restrict: [rule({ providers: [42] })] },
+		{ restrict: [rule(), rule({ providers: [] })] },
+		{ publicOnly: "opencode" },
+		{ publicOnly: null },
+		{ publicOnly: ["opencode/zen"] },
+		{ publicOnly: ["opencode#low"] },
+		{ publicOnly: [""] },
+		{ publicOnly: [42] },
+		{ PublicOnly: ["opencode"] },
+	];
+	for (const content of malformed) {
+		writeRoutes(dirs, { tiers: twoProviders, ...content });
+		const json = ok(dirs, ["context", "--provider", "claude-agent"]);
+		assert.equal(json.routesStatus, "invalid", JSON.stringify(content));
+		assert.match(json.routesProblem, /restrict|publicOnly|PublicOnly/);
+		assert.ok(json.routesProblem.length < 120);
+		assert.equal(json.restricted, null);
+		assert.equal(json.hasRestrictions, null);
+		assert.equal(json.candidates, null);
+		assert.equal(json.publicRepo, undefined);
+	}
 });
 
 const recordArgs = [
