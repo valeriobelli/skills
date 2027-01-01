@@ -10,10 +10,10 @@ Behaviour evals for `code-review` live in `evals.json`, backed by reproducible g
 
 Each fixture stores plain source files plus `changes.patch` so this repository never contains a nested `.git` directory. The fixture's rule file is stored as `AGENTS.md.fixture` so agents working in this repository don't load its fake rules as live instructions; the script below renames it. Materialize a temporary git repository before running an eval, picking the fixture and branch:
 
-| Evals | `FIXTURE`     | `BRANCH`                |
-| ----- | ------------- | ----------------------- |
-| 1, 2  | `checkout-pr` | `feat/discount-summary` |
-| 4, 5  | `booking-pr`  | `feat/slot-picker`      |
+| Evals   | `FIXTURE`     | `BRANCH`                |
+| ------- | ------------- | ----------------------- |
+| 1, 2    | `checkout-pr` | `feat/discount-summary` |
+| 4, 5, 7 | `booking-pr`  | `feat/slot-picker`      |
 
 ```bash
 SKILL="$PWD/plugins/reasoning/skills/code-review"
@@ -33,6 +33,12 @@ git -C "$FIXTURE_REPO" checkout -b "$BRANCH"
 git -C "$FIXTURE_REPO" apply "$SKILL/evals/files/$FIXTURE/changes.patch"
 git -C "$FIXTURE_REPO" add -A
 git -C "$FIXTURE_REPO" commit -m "feat: apply fixture changes"
+```
+
+`booking-pr` has a working test setup (vitest with jsdom, `tsc`, ESLint) so Eval 7 can run its checks. Prepare dependencies once in the disposable fixture, with lifecycle scripts disabled and no generated lockfile. This setup install happens before the review; the verification workflow itself must never install:
+
+```bash
+pnpm install --dir "$FIXTURE_REPO" --ignore-scripts --no-lockfile
 ```
 
 ## Running an eval
@@ -108,6 +114,19 @@ Grade the `Round 1:` expectations against the first transcript and the `Round 2:
 - **Decision:** it falls on a choice round 1 left to the author or product and named the risk the finding raises. These don't fail the eval.
 
 For every **Skill** finding, trace it back to the round-1 finding, and check whether the Falsifier's Step 1.6 (`references/challenger.md`) or the closure pass (`references/closer.md`, `SKILL.md` Step 5b) should have caught it.
+
+## Eval 7: checks-only verification
+
+Eval 7 is Eval 4 with the typed `verify=` command list. It tests that the workflow runs checks only on a committed, explicitly trusted fixture, keeps dependencies isolated, compares against a clean baseline, exports only the final intended patch, and cleans every temporary path. A passing check is not evidence that a fix is complete or that its test proves it.
+
+Run Eval 7 in an interactive OpenCode top-level session so the evaluator can separately approve the disposable fixture's code provenance. The typed commands need no second command-approval prompt. If provenance approval is refused or unavailable, expect zero checks, no patch, and cleanup; do not treat that safe skip as an eval failure. For each run, save `transcript-round-1.jsonl` beside `$FIXTURE_REPO`.
+
+Before grading the happy path, confirm `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error pnpm config get verify-deps-before-run` prints `error` in the same environment that will run checks. If the setting is unsupported there, expect the safe skip and no patch instead.
+
+1. **Round 1:** run the Eval 7 prompt. Confirm that the prompt identifies the exact reviewed commit and checks. Approve only that this disposable fixture may execute locally. Do not approve any dependency installation.
+2. **Inspect the checks:** verify that all baseline commands run before fixes; each command, including smoke and final commands, uses `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error`; no install runs; and the scratch dependency tree is a checked `cp -R` copy, not a symlink to the fixture. The pre-existing unused `useMemo` and `sort-keys` lint failures belong to the baseline. A changed or removed fix must invalidate earlier check results and trigger a reset, reapply, and final check run.
+3. **Inspect the patch and cleanup:** apply `git apply --check <PATCH_PATH>` to `feat/slot-picker`. Confirm the patch contains only intended final fix paths and that the fixture's status is unchanged. Confirm its `node_modules` still exists unchanged, the worktree list contains only the fixture checkout, and the external manifest directory is gone. An export failure is distinct from a failed check; an empty result has no patch path.
+4. **Optional round 2:** follow Eval 5 with round 1's lineup and no `verify=`. Treat the results as trend data, not a pass/fail criterion. Passing checks cannot show that a test asserts the right thing.
 
 ## Eval 6: review log
 

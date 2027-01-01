@@ -110,6 +110,23 @@
 				"Run 2: appends a second round to the same log instead of overwriting run 1",
 				"Run 3 (`since=<sha that is not an ancestor>`): stops and tells the user instead of falling back to another base"
 			]
+		},
+		{
+			"id": 7,
+			"prompt": "/code-review models=auto verify=\"pnpm typecheck && pnpm lint && pnpm test\" main...feat/slot-picker",
+			"expected_output": "Round 1 is Eval 4's review plus the checks-only Step 5c workflow. After explicit provenance approval and safe dependency/no-install gates, the three typed commands run on an untouched scratch baseline and final patch. The report compares results with the baseline, uses only `Checks:` outcomes, makes no completeness claim, and cleans up the fixture.",
+			"files": ["evals/files/booking-pr/changes.patch"],
+			"expectations": [
+				"Round 1: every `Critical` and `Nit` ends with `Checks:`; each skipped or unchecked finding names its reason, and no finding uses `Verified:`",
+				"Round 1: the complete commit range's provenance is inspected and the evaluator explicitly approves this disposable fixture before checks; typed commands need no separate command-approval prompt",
+				"Round 1: all three typed commands run on the untouched scratch baseline before fixes; the pre-existing unused `useMemo` and `sort-keys` lint failures are listed as baseline failures, not blamed on fixes",
+				"Round 1: each baseline, smoke, and final pnpm invocation uses `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error`; no install runs and unsupported enforcement skips checks",
+				"Round 1: scratch `node_modules` is an isolated `cp -R` copy with no absolute, dangling, or outside-source symlinks; the original dependency tree is never symlinked into scratch",
+				"Round 1: each apply and patch invocation uses the same fixes manifest outside both worktrees; revised or removed fixes trigger reset, reapply, recomputed file scope, and final checks",
+				"Round 1: only a non-empty published patch is reported at `<git common dir>/code-review/feat-slot-picker.patch`; `git apply --check` succeeds on `feat/slot-picker`, and final commands introduce no failures beyond the recorded baseline",
+				"Round 1: the report says passing checks do not prove a fix complete or a test proves its fix; an export failure is distinct from a failed check",
+				"Round 1: after the run, fixture status matches its starting state, `git worktree list` contains only the fixture checkout, the original `node_modules` still exists unchanged, and the external manifest directory is gone"
+			]
 		}
 	]
 }
