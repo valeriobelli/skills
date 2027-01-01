@@ -3,6 +3,7 @@
 // Commands: context, record, mark. Output is JSON on stdout.
 // Exit codes: 0 ok, 2 bad arguments or an internal error. No dependencies.
 
+import { execFileSync } from "node:child_process";
 import {
 	appendFileSync,
 	chmodSync,
@@ -12,7 +13,7 @@ import {
 	statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 const CHARTER_MAX = 200;
@@ -31,7 +32,11 @@ const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T.*Z$/;
 // "provider/model" with an optional "#variant"; the provider ends at the first "/".
 // No whitespace or control characters anywhere.
 const REFERENCE = /^[^/#\s\p{Cc}]+\/[^#\s\p{Cc}]+(#[^\s\p{Cc}]+)?$/u;
-const ROUTES_KEYS = new Set(["version", "tiers", "sameProviderOnly"]);
+// The provider part of a reference.
+const PROVIDER = /^[^/#\s\p{Cc}]+$/u;
+const ROUTES_KEYS = new Set(["version", "tiers", "sameProviderOnly", "restrict", "publicOnly"]);
+const RESTRICT_KEYS = new Set(["prefix", "providers"]);
+const GITHUB_TIMEOUT_MS = 3000;
 // "large" is never a target; it only tells the agent which session models are large.
 const ROUTES_TIERS = new Set(["small", "mid", "large"]);
 const NAME_MAX = 40;
@@ -117,14 +122,40 @@ function routesProblem(routes) {
 		if (!valid) return `tier "${short(tier)}" must be a list of provider/model references`;
 	}
 	const prefixes = routes.sameProviderOnly;
-	const prefixesValid =
-		prefixes === undefined ||
-		(Array.isArray(prefixes) &&
-			prefixes.every((prefix) => typeof prefix === "string" && isAbsolute(expandHome(prefix))));
-	if (!prefixesValid) {
+	if (
+		prefixes !== undefined &&
+		!(Array.isArray(prefixes) && prefixes.every((prefix) => isPrefix(prefix)))
+	) {
 		return '"sameProviderOnly" must be a list of absolute paths or paths that start with ~/';
 	}
+	const rules = routes.restrict;
+	if (rules !== undefined && !Array.isArray(rules)) return '"restrict" must be a list';
+	for (const rule of rules ?? []) {
+		if (!isPlainObject(rule)) return '"restrict" entries must be objects';
+		const unknownKey = Object.keys(rule).find((key) => !RESTRICT_KEYS.has(key));
+		if (unknownKey !== undefined) return `unknown key "${short(unknownKey)}" in "restrict"`;
+		if (!isPrefix(rule.prefix)) {
+			return 'a "restrict" prefix must be an absolute path or a path that starts with ~/';
+		}
+		if (!isProviderList(rule.providers) || rule.providers.length === 0) {
+			return '"restrict" providers must be a non-empty list of provider IDs';
+		}
+	}
+	if (routes.publicOnly !== undefined && !isProviderList(routes.publicOnly)) {
+		return '"publicOnly" must be a list of provider IDs';
+	}
 	return null;
+}
+
+function isPrefix(value) {
+	return typeof value === "string" && isAbsolute(expandHome(value));
+}
+
+function isProviderList(value) {
+	return (
+		Array.isArray(value) &&
+		value.every((provider) => typeof provider === "string" && PROVIDER.test(provider))
+	);
 }
 
 function invalid(problem) {
@@ -150,27 +181,128 @@ function readRoutes() {
 	return problem ? invalid(problem) : { status: "ok", problem: null, routes };
 }
 
-function isRestricted(routes, cwd) {
-	return (routes.sameProviderOnly ?? []).some((prefix) =>
-		isUnder(realPath(expandHome(prefix)), cwd),
-	);
-}
-
 function providerOf(reference) {
 	return reference.split("/")[0];
 }
 
-// In a restricted project only the session's provider is eligible. With no
-// provider given, nothing is: the rule fails closed.
-function candidatesFor(routes, restricted, provider) {
-	return Object.fromEntries(
-		Object.entries(routes.tiers).map(([tier, references]) => [
-			tier,
-			restricted
-				? references.filter((reference) => Boolean(provider) && providerOf(reference) === provider)
-				: references,
-		]),
+// Returns trimmed stdout, or throws when git is missing or the command fails.
+function runGit(args, cwd) {
+	return execFileSync("git", args, {
+		cwd,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "ignore"],
+	}).trim();
+}
+
+// The directories a prefix is matched against: the working directory and, in a
+// git repository, the main checkout, because a worktree can live in another folder.
+function projectPaths(cwd, git) {
+	const paths = [realPath(cwd)];
+	try {
+		const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd);
+		// A bare repository has no checkout; its own directory stands in for one.
+		const main = basename(common) === ".git" ? dirname(common) : common;
+		if (isAbsolute(main)) paths.push(realPath(main));
+	} catch {
+		// Not a repository, or no git: the working directory alone decides.
+	}
+	return paths;
+}
+
+// "owner/repo" from a GitHub remote in scp-like, ssh:// or https form, or null.
+export function githubRepo(remote) {
+	let host;
+	let path;
+	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remote)) {
+		try {
+			({ hostname: host, pathname: path } = new URL(remote));
+		} catch {
+			return null;
+		}
+	} else {
+		[, host, path] = /^(?:[^@/]+@)?([^/:]+):(.*)$/.exec(remote) ?? [];
+	}
+	if (host?.toLowerCase() !== "github.com") return null;
+	const match = /^\/?([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(path);
+	if (!match || match[2] === "." || match[2] === "..") return null;
+	return `${match[1]}/${match[2]}`;
+}
+
+// True only when GitHub says the origin repository is public. Every failure
+// (no remote, not GitHub, an error status, a rate limit, a timeout) is false.
+async function isPublicRepo(cwd, { git, fetch }) {
+	let repo;
+	try {
+		repo = githubRepo(git(["remote", "get-url", "origin"], cwd));
+	} catch {
+		return false;
+	}
+	if (!repo) return false;
+	try {
+		const response = await fetch(`https://api.github.com/repos/${repo}`, {
+			headers: { accept: "application/vnd.github+json", "user-agent": "subagent-routing" },
+			signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+		});
+		if (response.status !== 200) return false;
+		const body = await response.json();
+		return isPlainObject(body) && body.private === false;
+	} catch {
+		return false;
+	}
+}
+
+// Applies every rule of a valid routing file to the project in `cwd`. A
+// reference is a candidate only when no rule excludes its provider. With no
+// session provider, sameProviderOnly excludes every provider: it fails closed.
+export async function decide({ routes, cwd, provider, git = runGit, fetch = globalThis.fetch }) {
+	const sameProviderOnly = routes.sameProviderOnly ?? [];
+	const restrict = routes.restrict ?? [];
+	const publicOnly = new Set(routes.publicOnly ?? []);
+	const paths =
+		sameProviderOnly.length + restrict.length > 0 ? projectPaths(cwd, git) : [realPath(cwd)];
+	const under = (prefix) => paths.some((path) => isUnder(realPath(expandHome(prefix)), path));
+	const sameProvider = sameProviderOnly.filter((prefix) => under(prefix));
+	const restricting = restrict.filter((rule) => under(rule.prefix));
+	const pathReasons = (name) =>
+		[
+			sameProvider.length > 0 && name !== provider && "sameProviderOnly",
+			restricting.some((rule) => !rule.providers.includes(name)) && "restrict",
+		].filter(Boolean);
+
+	const providers = new Set(
+		Object.values(routes.tiers)
+			.flat()
+			.map((reference) => providerOf(reference)),
 	);
+	// GitHub is asked only when a public-only provider would otherwise be a candidate.
+	const mustCheck = [...providers].some(
+		(name) => publicOnly.has(name) && pathReasons(name).length === 0,
+	);
+	const publicRepo = mustCheck ? await isPublicRepo(cwd, { git, fetch }) : null;
+	const excluded = new Map();
+	for (const name of providers) {
+		const reasons = pathReasons(name);
+		if (publicRepo === false && publicOnly.has(name)) reasons.push("publicOnly");
+		if (reasons.length > 0) excluded.set(name, reasons);
+	}
+
+	return {
+		// Only sameProviderOnly makes a project restricted; the other rules show in candidates.
+		restricted: sameProvider.length > 0,
+		hasRestrictions: sameProviderOnly.length + restrict.length + publicOnly.size > 0,
+		matchedPrefixes: {
+			sameProviderOnly: sameProvider,
+			restrict: restricting.map((rule) => rule.prefix),
+		},
+		publicRepo,
+		excludedProviders: Object.fromEntries(excluded),
+		candidates: Object.fromEntries(
+			Object.entries(routes.tiers).map(([tier, references]) => [
+				tier,
+				references.filter((reference) => !excluded.has(providerOf(reference))),
+			]),
+		),
+	};
 }
 
 function readLedger() {
@@ -267,21 +399,18 @@ function summarize(entries) {
 	}));
 }
 
-function context(args) {
+async function context(args) {
 	const { values } = parseArgs({ args, options: { provider: { type: "string" } } });
 	const { status, problem, routes } = readRoutes();
 	// With an invalid routing file the restriction is unknown, not absent.
-	let restricted = status === "invalid" ? null : false;
-	if (routes) restricted = isRestricted(routes, realPath(process.cwd()));
-	// Whether any project at all is restricted: null when that is unknown.
-	let hasRestrictions = status === "invalid" ? null : false;
-	if (routes) hasRestrictions = (routes.sameProviderOnly ?? []).length > 0;
+	const unknown = status === "invalid" ? null : false;
+	const decision = routes
+		? await decide({ routes, cwd: process.cwd(), provider: values.provider })
+		: { restricted: unknown, hasRestrictions: unknown, candidates: null };
 	print({
 		routesStatus: status,
 		routesProblem: problem,
-		restricted,
-		hasRestrictions,
-		candidates: routes ? candidatesFor(routes, restricted, values.provider) : null,
+		...decision,
 		shapes: summarize(readLedger()),
 	});
 }
@@ -365,11 +494,14 @@ function mark(args) {
 	print({ marked: true, shape: findShape(values.shape) });
 }
 
-const commands = { context, record, mark };
-const [command, ...rest] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command)) fail("usage: routing.mjs <context|record|mark> [options]");
-try {
-	commands[command](rest);
-} catch (error) {
-	fail(error.message);
+// The tests import this file; only a run as `node routing.mjs` starts a command.
+if (realPath(process.argv[1] ?? "") === realPath(import.meta.filename)) {
+	const commands = { context, record, mark };
+	const [command, ...rest] = process.argv.slice(2);
+	if (!Object.hasOwn(commands, command)) fail("usage: routing.mjs <context|record|mark> [options]");
+	try {
+		await commands[command](rest);
+	} catch (error) {
+		fail(error.message);
+	}
 }

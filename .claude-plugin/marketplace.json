@@ -13,7 +13,7 @@
 			"description": "Delegation skills. Includes subagent-routing, which chooses the model for a subagent at the moment of delegation and turns recurring delegations into pinned agents.",
 			"source": "./plugins/orchestration",
 			"strict": false,
-			"version": "0.1.0",
+			"version": "0.2.0",
 			"keywords": ["subagents", "delegation", "models", "orchestration"]
 		},
 		{
